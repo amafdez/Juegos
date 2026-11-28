@@ -1,5 +1,5 @@
 // Motor del Mix de carrete: elige la siguiente carta. Sin DOM ni Firebase, para poder probarlo.
-import { GAMES, NUNCA, NUNCA_FULL, VERDAD, RETO, ESPALDA, REGALA, CANCIONES, TOMA, SECRETA, ESPECIALES } from "./cards.js";
+import { GAMES, NUNCA, NUNCA_FULL, VERDAD, RETO, ESPALDA, REGALA, CANCIONES, TOMA, SECRETA, ESPECIALES, KISS } from "./cards.js";
 import { BANK } from "./questions.js";
 import { shuffle } from "./logic.js";
 
@@ -8,16 +8,17 @@ export const ROUNDS = [5, 10, 15];
 // Frecuencia: porcentaje de las cartas que debería ser de cada juego. Nunca nunca y Vota por el más se quedan en pantalla
 // hasta que quien controla pasa a la siguiente carta, así que cada aparición cuenta como una carta.
 export const SHARE = {
-  toma: 28,
+  toma: 24,
   nunca: 11,
+  kiss: 8,
   vota: 9,
   especial: 10,
-  verdad: 10,
-  secreta: 9,
-  regala: 7,
-  espalda: 7,
+  verdad: 9,
+  secreta: 8,
+  regala: 5,
+  espalda: 6,
   canciones: 5,
-  siete: 4,
+  siete: 5,
 };
 const COOLDOWN = { canciones: 8, siete: 8, especial: 3, espalda: 3 }; // cartas mínimas entre dos apariciones
 const MAX_WITHOUT_GROUP = 3; // como mucho 3 cartas seguidas sin una de grupo o especial
@@ -84,14 +85,22 @@ function content(type, s, rng, used, ctx, extra = {}) {
     const it = fresh(TOMA.map((t) => ({ id: "m-" + hash(t), t })), used, rng);
     return { cid: it.id, text: fill(it.t, ctx) };
   }
+  if (type === "kiss") {
+    const it = fresh(fromCats(KISS, cats.filter((c) => KISS[c]), "k"), used, rng);
+    return { cid: it.id, text: it.t, cat: it.cat };
+  }
   if (type === "canciones") {
     const it = fresh(CANCIONES.map((c) => ({ id: "c-" + hash(c.song), ...c })), used, rng);
-    return { cid: it.id, text: it.song, sub: it.note || `Cada vez que se cante "${it.word}", todas toman un sorbo.` };
+    return { cid: it.id, text: it.song };
   }
-  if (type === "regla" || type === "dedo" || type === "curado") {
-    const e = ESPECIALES.find((x) => x.id === type);
-    const text = { regla: "{target} pone una regla.", dedo: "Dedo. A la cuenta de tres, todas ponen un dedo en la nariz.", curado: "Elijan al más curado. Regala todos sus tragos las próximas 3 cartas." }[type];
-    return { cid: "x-" + type + "-" + Math.floor(rng() * 1e9), text: fill(text, ctx), sub: e ? undefined : undefined };
+  if (type === "regla" || type === "dedo" || type === "chancho" || type === "curado") {
+    const text = {
+      regla: "{target} pone una regla.",
+      dedo: "{target} pone un dedo sobre la mesa. Todas lo imitan.",
+      chancho: "{target} infla las mejillas. Todas lo imitan.",
+      curado: "Elijan al más curado. Regala todos sus tragos las próximas 3 cartas.",
+    }[type];
+    return { cid: "x-" + type + "-" + Math.floor(rng() * 1e9), text: fill(text, ctx) };
   }
   return { cid: "s-" + Math.floor(rng() * 1e9), text: "Cuenten desde el 1. Los números con 7 o múltiplos de 7 se aplauden." };
 }
@@ -104,7 +113,8 @@ function chooseType({ games, s, prev, players, rng }) {
     const i = hist.lastIndexOf(t);
     return i < 0 ? Infinity : hist.length - 1 - i;
   };
-  let options = games.filter((g) => (players.length >= 2 || g !== "espalda"));
+  const cats0 = s.cats && s.cats.length ? s.cats : ["fiesta"];
+  let options = games.filter((g) => (players.length >= 2 || g !== "espalda") && (g !== "kiss" || cats0.some((c) => KISS[c])));
   options = options.filter((g) => !prev || g !== g0(prev));
   const rested = options.filter((g) => !COOLDOWN[g] || since(g) >= COOLDOWN[g]);
   if (rested.length) options = rested;
@@ -154,7 +164,7 @@ export function nextCard({ settings, players, names = {}, lastId = null, hostId,
   card.game = type;
   card.hist = prev ? [...(prev.hist || []), prev.game || prev.type].slice(-HISTORY) : [];
 
-  if (["verdad", "regala", "canciones", "siete", "secreta", "regla"].includes(realType)) card.target = single;
+  if (["verdad", "regala", "canciones", "siete", "secreta", "regla", "dedo", "chancho"].includes(realType)) card.target = single;
   if (realType === "verdad") {
     card.stage = "pick";
     card.text = "";
@@ -187,7 +197,7 @@ export function nextCard({ settings, players, names = {}, lastId = null, hostId,
 // Cambia solo el texto de la carta actual (botón "Otra"), sin avanzar de carta.
 export function rerollCard({ settings, card, names = {}, lastId = null, players = null, used = {}, rng = Math.random }) {
   const s = { ...DEFAULT_SETTINGS, ...settings };
-  if (["siete", "regla", "dedo", "curado"].includes(card.type)) return card;
+  if (["siete", "regla", "dedo", "chancho", "curado"].includes(card.type)) return card;
   if (card.type === "verdad" && card.stage === "pick") return card;
   if (card.type === "espalda" && card.stage === "ready") return card;
   const extra = card.type === "verdad" ? { choice: card.choice } : {};

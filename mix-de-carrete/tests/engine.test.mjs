@@ -48,3 +48,20 @@ test("votación: espalda parte en posición, vota cuenta y define ganadoras", ()
   const tie = tallyVotes({ cand: ids, votes: { a: "b", b: "c" }, voters: ids });
   assert.deepEqual(tie.winners.sort(), ["b", "c"]);
 });
+
+test("kiss list: no sale en Primos y sí en Solo chicas", () => {
+  let prev = null;
+  let k = 0;
+  for (let i = 0; i < 400; i++) {
+    const c = nextCard({ settings: { cats: ["primos"] }, players: ids, names, hostId: "a", prev });
+    assert.notEqual(c.type, "kiss");
+    prev = c;
+  }
+  prev = null;
+  for (let i = 0; i < 400; i++) {
+    const c = nextCard({ settings: { cats: ["chicas"] }, players: ids, names, hostId: "a", prev });
+    if (c.type === "kiss") k++;
+    prev = c;
+  }
+  assert.ok(k > 5);
+});

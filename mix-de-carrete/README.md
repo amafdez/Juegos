@@ -4,7 +4,7 @@ Mix de juegos para tomar sobre una sala con código de 4 letras. Los códigos so
 
 ## Frecuencia
 
-`SHARE` en `js/engine.js` define qué porcentaje de las cartas es de cada juego: cartas de grupo 28, Nunca nunca 11, Vota 9, especiales 10, Verdad o reto 10, pregunta secreta 9, Regala o toma 7, Espalda contra espalda 7, Canciones 5, El siete 4. Nunca nunca y Vota se quedan en pantalla hasta que quien controla pasa de carta, y cada aparición cuenta como una carta. Además: nunca el mismo juego dos veces seguidas, descansos mínimos para los juegos largos (canciones, el siete) y como mucho 3 cartas seguidas sin una de grupo o especial.
+`SHARE` en `js/engine.js` define qué porcentaje de las cartas es de cada juego: cartas de grupo 24, Nunca nunca 11, especiales 10, Verdad o reto 9, Vota 9, Kiss list 8, pregunta secreta 8, Espalda contra espalda 6, Regala o toma 5, Canciones 5, El siete 5. Nunca nunca y Vota se quedan en pantalla hasta que quien controla pasa de carta, y cada aparición cuenta como una carta. Además: nunca el mismo juego dos veces seguidas, descansos mínimos para los juegos largos (canciones, el siete) y como mucho 3 cartas seguidas sin una de grupo o especial.
 
 ## Agregar contenido
 

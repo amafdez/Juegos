@@ -138,3 +138,5 @@ h1 { font-weight: 700; }
 .mx-vote .jg-vote-opt { min-height: 56px; overflow-wrap: anywhere; }
 .mx-results { width: 100%; }
 .mx-card .mx-target { font-size: 32px; }
+.mx-card--kiss { background: var(--pink-soft); }
+.mx-card--chancho { background: var(--butter); }

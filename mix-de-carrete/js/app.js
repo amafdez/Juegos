@@ -532,7 +532,9 @@ function cardView() {
   } else if (c.type === "regala") {
     body.push(h("p", { class: "label" }, "Le toca a"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text));
   } else if (c.type === "canciones") {
-    body.push(h("p", { class: "label" }, "Pone la canción"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text), h("p", { class: "mx-sub" }, c.sub));
+    body.push(h("p", { class: "label" }, "Pone la canción"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text), c.sub ? h("p", { class: "mx-sub" }, c.sub) : null);
+  } else if (c.type === "kiss") {
+    body.push(h("p", { class: "label" }, "Toma si te has besado"), h("p", { class: "question" }, c.text));
   } else if (c.type === "toma") {
     body.push(h("p", { class: "label" }, "Para todos"), h("p", { class: "question" }, c.text));
   } else if (c.type === "secreta") {
@@ -540,14 +542,14 @@ function cardView() {
     if (c.target === me) body.push(h("p", { class: "question" }, c.text), h("p", { class: "caption" }, "Responde en voz alta, sin decir la pregunta. Si no quieres, toma 2."));
     else body.push(h("p", { class: "caption" }, `${nameOf(c.target)} lee una pregunta en su celular y responde en voz alta. Adivinen cuál era.`));
   } else if (esp) {
-    body.push(h("p", { class: "label" }, esp.name), h("p", { class: "question" }, c.text), c.type === "regla" ? h("p", { class: "caption" }, "Dura 8 cartas o hasta que alguien la rompa. Quien la rompe toma 2.") : null, c.type === "dedo" ? h("p", { class: "caption" }, "La última en hacerlo toma 2.") : null);
+    body.push(h("p", { class: "label" }, esp.name), h("p", { class: "question" }, c.text), c.type === "regla" ? h("p", { class: "caption" }, "Dura 8 cartas o hasta que alguien la rompa. Quien la rompe toma 2.") : null, c.type === "dedo" || c.type === "chancho" ? h("p", { class: "caption" }, "La última en hacerlo pierde y toma 2.") : null);
   } else if (c.type === "siete") {
     body.push(h("p", { class: "label" }, "Empieza"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text));
   } else {
     body.push(h("p", { class: "question" }, c.text));
   }
 
-  const canReroll = ["nunca", "regala", "canciones", "toma", "secreta"].includes(c.type) || (c.type === "vota") || (c.type === "verdad" && c.stage === "shown");
+  const canReroll = ["nunca", "kiss", "regala", "canciones", "toma", "secreta"].includes(c.type) || (c.type === "vota") || (c.type === "verdad" && c.stage === "shown");
   const label = { nunca: "Otra frase", vota: "Otra pregunta" }[c.type] || "Otra";
   const nextLabel = c.type === "espalda" ? "Listo" : "Siguiente";
   const actions = [];
