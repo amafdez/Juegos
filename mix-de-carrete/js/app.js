@@ -1,6 +1,6 @@
 import { createStore } from "./store.js";
 import { MAX_PLAYERS, MIN_PLAYERS, toArr, makeCode, normalizeCode, cleanName } from "./logic.js";
-import { GAMES, gameById } from "./cards.js";
+import { GAMES, ESPECIALES, gameById } from "./cards.js";
 import { ROUNDS, DEFAULT_SETTINGS, nextCard, rerollCard, chooseTruthOrDare } from "./engine.js";
 import { CATEGORIES } from "./questions.js";
 
@@ -66,6 +66,11 @@ const settings = () => {
   s.games = toArr(s.games);
   s.cats = toArr(s.cats);
   return s;
+};
+const namesMap = () => Object.fromEntries(Object.entries((room && room.players) || {}).map(([id, p]) => [id, p.name]));
+const lastJoined = () => {
+  const ids = sortedPlayerIds(room);
+  return ids[ids.length - 1] || null;
 };
 const currentCard = () => (room && room.game && room.game.card ? room.game.card : null);
 const usedMap = () => (room && room.game && room.game.used) || {};
@@ -214,7 +219,7 @@ async function startGame() {
   render();
   try {
     const players = sortedPlayerIds(room);
-    const card = nextCard({ settings: settings(), players, hostId: room.hostId, used: {} });
+    const card = nextCard({ settings: settings(), players, names: namesMap(), lastId: lastJoined(), hostId: room.hostId, used: {} });
     await store.update({
       [roomPath("game")]: clean({ card, used: card.cid ? { [card.cid]: true } : {}, count: 1 }),
       [roomPath("status")]: "playing",
@@ -230,12 +235,12 @@ async function startGame() {
 
 function advance() {
   const players = sortedPlayerIds(room);
-  const card = nextCard({ settings: settings(), players, hostId: room.hostId, prev: currentCard(), used: usedMap() });
+  const card = nextCard({ settings: settings(), players, names: namesMap(), lastId: lastJoined(), hostId: room.hostId, prev: currentCard(), used: usedMap() });
   rulesOpen = false;
   return writeCard(card).then(() => store.set(roomPath("game/count"), Number(room.game.count || 0) + 1));
 }
 
-const reroll = () => writeCard(rerollCard({ settings: settings(), card: currentCard(), used: usedMap() }));
+const reroll = () => writeCard(rerollCard({ settings: settings(), card: currentCard(), names: namesMap(), lastId: lastJoined(), used: usedMap() }));
 const choose = (choice) => writeCard(chooseTruthOrDare({ settings: settings(), card: currentCard(), choice, used: usedMap() }));
 
 function endGame() {
@@ -422,7 +427,8 @@ function lobbyView() {
 
 function cardView() {
   const c = currentCard();
-  const g = gameById(c.type);
+  const esp = ESPECIALES.find((e) => e.id === c.type);
+  const g = esp || gameById(c.type);
   const s = settings();
   const me = session.pid;
   const controls = c.controller === me;
@@ -450,13 +456,21 @@ function cardView() {
     body.push(h("p", { class: "label" }, "Le toca a"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text));
   } else if (c.type === "canciones") {
     body.push(h("p", { class: "label" }, "Pone la canción"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text), h("p", { class: "mx-sub" }, c.sub));
+  } else if (c.type === "toma") {
+    body.push(h("p", { class: "label" }, "Para todos"), h("p", { class: "question" }, c.text));
+  } else if (c.type === "secreta") {
+    body.push(h("p", { class: "label" }, "Pregunta secreta para"), h("p", { class: "display mx-target" }, nameOf(c.target)));
+    if (c.target === me) body.push(h("p", { class: "question" }, c.text), h("p", { class: "caption" }, "Responde en voz alta, sin decir la pregunta. Si no quieres, toma 2."));
+    else body.push(h("p", { class: "caption" }, `${nameOf(c.target)} lee una pregunta en su celular y responde en voz alta. Adivinen cuál era.`));
+  } else if (esp) {
+    body.push(h("p", { class: "label" }, esp.name), h("p", { class: "question" }, c.text), c.type === "regla" ? h("p", { class: "caption" }, "Dura 8 cartas o hasta que alguien la rompa. Quien la rompe toma 2.") : null, c.type === "dedo" ? h("p", { class: "caption" }, "La última en hacerlo toma 2.") : null);
   } else if (c.type === "siete") {
     body.push(h("p", { class: "label" }, "Empieza"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text));
   } else {
     body.push(h("p", { class: "question" }, c.text));
   }
 
-  const canReroll = ["nunca", "vota", "espalda", "regala", "canciones"].includes(c.type) || (c.type === "verdad" && c.stage === "shown");
+  const canReroll = ["nunca", "vota", "espalda", "regala", "canciones", "toma"].includes(c.type) || c.type === "secreta" || (c.type === "verdad" && c.stage === "shown");
   const label = { nunca: "Otra frase", vota: "Otra pregunta" }[c.type] || "Otra";
   const foot = h(
     "div",
@@ -478,6 +492,7 @@ function cardView() {
     { class: "mx-play" },
     head,
     h("div", { class: `mx-card mx-card--${c.type}` }, body),
+    c.banners && c.banners.length ? h("div", { class: "mx-banners" }, c.banners.map((b) => h("span", { class: "vm-tag" }, `${b.t} · ${b.left > 1 ? b.left - 1 + " cartas más" : "última carta"}`))) : null,
     rulesOpen ? h("div", { class: "jg-card mx-rules" }, h("p", { class: "label" }, `Reglas: ${g.name}`), h("p", { class: "body" }, g.rules)) : null,
     foot
   );

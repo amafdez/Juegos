@@ -128,3 +128,7 @@ h1 { font-weight: 700; }
 .mx-details dl { margin: var(--space-3) 0 0; display: grid; gap: var(--space-3); }
 .mx-details dt { font: var(--text-answer); }
 .mx-details dd { margin: 0; font: var(--text-caption); color: var(--ink-2); }
+.mx-banners { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; }
+.mx-card--toma { background: var(--butter-soft); }
+.mx-card--regla, .mx-card--dedo, .mx-card--curado { background: var(--butter); }
+.mx-card--secreta { background: var(--sky-soft); }
