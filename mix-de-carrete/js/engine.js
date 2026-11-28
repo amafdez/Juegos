@@ -1,5 +1,6 @@
 // Motor del Mix de carrete: elige la siguiente carta. Sin DOM ni Firebase, para poder probarlo.
-import { GAMES, NUNCA, NUNCA_FULL, VERDAD, RETO, ESPALDA, REGALA, CANCIONES, TOMA, SECRETA, ESPECIALES, KISS } from "./cards.js";
+import { GAMES, NUNCA, VERDAD, RETO, ESPALDA, REGALA, CANCIONES, TOMA, SECRETA, ESPECIALES } from "./cards.js";
+import { NUNCA_LISTA, KISS_LISTA } from "./lista.js";
 import { BANK } from "./questions.js";
 import { shuffle } from "./logic.js";
 
@@ -43,6 +44,16 @@ function fresh(items, used, rng) {
   return pick(unused.length ? unused : items, rng);
 }
 
+const unique = (items) => [...new Map(items.map((i) => [i.id, i])).values()];
+
+// Las listas de Ama van tal cual. Solo chicas deja fuera lo que menciona a alguien presente; Fiesta tiene todo. Primos no las usa.
+const listaNunca = (cats) =>
+  unique(
+    NUNCA_LISTA.filter((i) => cats.includes("fiesta") || (cats.includes("chicas") && !i.p)).map((i) => ({ id: "l-" + hash(i.t), t: i.t, cat: cats.includes("fiesta") ? "fiesta" : "chicas" }))
+  );
+const listaKiss = (cats) =>
+  cats.some((c) => c === "chicas" || c === "fiesta") ? KISS_LISTA.map((t) => ({ id: "k-" + hash(t), t, cat: "fiesta" })) : [];
+
 const fromCats = (table, cats, kind) =>
   cats.flatMap((c) => (table[c] || []).map((t) => ({ id: `${kind}-${c}-${hash(t)}`, t, cat: c })));
 
@@ -52,10 +63,7 @@ const fill = (text, ctx) =>
 function content(type, s, rng, used, ctx, extra = {}) {
   const cats = s.cats && s.cats.length ? s.cats : ["fiesta"];
   if (type === "nunca") {
-    const items = [
-      ...fromCats(NUNCA, cats, "n").map((i) => ({ ...i, t: `Nunca nunca he ${i.t}` })),
-      ...fromCats(NUNCA_FULL, cats, "f"),
-    ];
+    const items = [...fromCats(NUNCA, cats, "n").map((i) => ({ ...i, t: `Nunca nunca he ${i.t}` })), ...listaNunca(cats)];
     const it = fresh(items, used, rng);
     return { cid: it.id, text: it.t, cat: it.cat };
   }
@@ -86,7 +94,7 @@ function content(type, s, rng, used, ctx, extra = {}) {
     return { cid: it.id, text: fill(it.t, ctx) };
   }
   if (type === "kiss") {
-    const it = fresh(fromCats(KISS, cats.filter((c) => KISS[c]), "k"), used, rng);
+    const it = fresh(listaKiss(cats), used, rng);
     return { cid: it.id, text: it.t, cat: it.cat };
   }
   if (type === "canciones") {
@@ -114,7 +122,7 @@ function chooseType({ games, s, prev, players, rng }) {
     return i < 0 ? Infinity : hist.length - 1 - i;
   };
   const cats0 = s.cats && s.cats.length ? s.cats : ["fiesta"];
-  let options = games.filter((g) => (players.length >= 2 || g !== "espalda") && (g !== "kiss" || cats0.some((c) => KISS[c])));
+  let options = games.filter((g) => (players.length >= 2 || g !== "espalda") && (g !== "kiss" || cats0.some((c) => c === "chicas" || c === "fiesta")));
   options = options.filter((g) => !prev || g !== g0(prev));
   const rested = options.filter((g) => !COOLDOWN[g] || since(g) >= COOLDOWN[g]);
   if (rested.length) options = rested;

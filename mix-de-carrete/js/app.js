@@ -534,7 +534,7 @@ function cardView() {
   } else if (c.type === "canciones") {
     body.push(h("p", { class: "label" }, "Pone la canción"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text), c.sub ? h("p", { class: "mx-sub" }, c.sub) : null);
   } else if (c.type === "kiss") {
-    body.push(h("p", { class: "label" }, "Toma si te has besado"), h("p", { class: "question" }, c.text));
+    body.push(h("p", { class: "label" }, "Toma quien lo haya hecho"), h("p", { class: "question" }, c.text));
   } else if (c.type === "toma") {
     body.push(h("p", { class: "label" }, "Para todos"), h("p", { class: "question" }, c.text));
   } else if (c.type === "secreta") {

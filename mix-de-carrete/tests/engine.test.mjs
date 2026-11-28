@@ -65,3 +65,20 @@ test("kiss list: no sale en Primos y sí en Solo chicas", () => {
   }
   assert.ok(k > 5);
 });
+
+test("listas de Ama: Solo chicas no incluye a alguien presente, Fiesta sí", async () => {
+  const { NUNCA_LISTA } = await import("../js/lista.js");
+  const present = new Set(NUNCA_LISTA.filter((i) => i.p).map((i) => i.t));
+  assert.ok(present.size > 10);
+  const seen = { chicas: 0, fiesta: 0 };
+  for (const cat of ["chicas", "fiesta"]) {
+    let prev = null;
+    for (let i = 0; i < 1500; i++) {
+      const c = nextCard({ settings: { cats: [cat], games: ["nunca"] }, players: ids, names, hostId: "a", prev });
+      if (present.has(c.text)) seen[cat]++;
+      prev = c;
+    }
+  }
+  assert.equal(seen.chicas, 0);
+  assert.ok(seen.fiesta > 0);
+});

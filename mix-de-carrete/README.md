@@ -8,7 +8,7 @@ Mix de juegos para tomar sobre una sala con código de 4 letras. Los códigos so
 
 ## Agregar contenido
 
-`js/cards.js`: frases de Nunca nunca, verdades, retos, preguntas de espalda y secretas, cartas de regala y de grupo, canciones. Vota por el más usa `js/questions.js`. Las frases con `{target}` o `{last}` se reemplazan por un nombre.
+`js/lista.js`: tus listas tal cual (Yo nunca y Kiss list). En Nunca nunca, Solo chicas deja fuera las frases marcadas con `"p": true` (las que mencionan a alguien presente); Fiesta tiene todas. Kiss list sale en Solo chicas y Fiesta. `js/cards.js`: frases de Nunca nunca, verdades, retos, preguntas de espalda y secretas, cartas de regala y de grupo, canciones. Vota por el más usa `js/questions.js`. Las frases con `{target}` o `{last}` se reemplazan por un nombre.
 
 Usa `rooms/$code` con `kind: "mix"`, así que no necesita reglas nuevas en Firebase.
 
