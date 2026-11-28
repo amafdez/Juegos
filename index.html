@@ -1,3 +1,40 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Juegos</title></head>
-<body style="font-family:system-ui;background:#fff8ee;color:#4a2336;padding:32px"><h1>Juegos</h1><p><a href="vota-por-el-mas/">Vota por el más</a></p></body></html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff8ee">
+  <title>Juegos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vota-por-el-mas/css/tokens.css">
+  <link rel="stylesheet" href="vota-por-el-mas/css/bundle.css">
+  <link rel="stylesheet" href="vota-por-el-mas/css/game.css">
+  <style>
+    .menu-card { display: grid; gap: var(--space-2); padding: var(--space-6) var(--space-4); border-radius: var(--radius-lg); text-decoration: none; color: var(--ink); }
+    .menu-card--pink { background: var(--pink-soft); }
+    .menu-card--sky { background: var(--sky-soft); }
+    .menu-card h2 { margin: 0; font: var(--text-answer); font-size: 28px; }
+    .menu-card p { margin: 0; }
+  </style>
+</head>
+<body class="jg-page">
+  <div class="vm-app">
+    <main class="vm-screen">
+      <div class="jg-stack">
+        <p class="label" style="color:var(--ink-2)">Juegos de grupo</p>
+        <h1 class="display" style="margin:0">Elige un juego</h1>
+      </div>
+      <div class="jg-stack">
+        <a class="menu-card menu-card--pink" href="vota-por-el-mas/">
+          <h2>Vota por el más</h2>
+          <p class="body">Una pregunta, de 2 a 6 nombres y todas votan. Rondas públicas y privadas.</p>
+        </a>
+        <a class="menu-card menu-card--sky" href="mix-de-carrete/">
+          <h2>Mix de carrete</h2>
+          <p class="body">Juegos para tomar que van saliendo al azar: nunca nunca, verdad o reto, canciones y más.</p>
+        </a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

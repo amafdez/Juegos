@@ -123,6 +123,7 @@ async function createRoom(name) {
 async function joinRoom(code, name) {
   const r = await store.get(`rooms/${code}`);
   if (!r) throw new UserError("No encontré esa sala. Revisa el código.");
+  if (r.kind === "mix") throw new UserError("Ese código es del Mix de carrete.");
   const entries = Object.entries(r.players || {});
   const active = entries.filter(([, p]) => !p.left);
   const same = entries.find(([, p]) => p.name.toLowerCase() === name.toLowerCase());
@@ -462,7 +463,7 @@ function homeView() {
     h(
       "div",
       { class: "jg-stack" },
-      h("p", { class: "label", style: "color:var(--ink-2)" }, "Juego de grupo"),
+      h("a", { class: "label", href: "../", style: "color:var(--ink-2)" }, "Todos los juegos"),
       h("h1", { class: "display", style: "margin:0" }, "Vota por el más"),
       h(
         "p",
