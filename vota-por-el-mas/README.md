@@ -8,7 +8,7 @@ Hecho con tu design system "Juego". Sin build, sin servidor propio: HTML + JS, F
 
 1. Una persona (el host) crea la sala y comparte el código.
 2. Las demás entran con su nombre y el código (2 a 12 personas).
-3. El host elige rondas (5 a 30), candidatos por ronda (2, 4 o mezcla), tiempo por ronda (10, 15, 20, 30 segundos o sin tiempo; 15 por defecto) y categorías (Solo chicas, Fiesta, Primos).
+3. El host elige rondas (5 a 30), candidatos por ronda (2, 4, 6 o mezcla al azar), tiempo por ronda (10, 15, 20, 30 segundos o sin tiempo; 15 por defecto) y categorías (Solo chicas, Fiesta, Primos).
 4. Cada ronda termina cuando votan todas o se acaba el tiempo, lo que pase primero. El host también puede tocar "Mostrar resultados" antes. Después toca "Siguiente".
 5. Si quieren parar antes, el host toca "Terminar partida" (dos toques para confirmar). El podio cuenta solo las rondas ya jugadas y las preguntas que no salieron quedan disponibles para otra partida.
 6. Cualquier jugadora puede tocar "Salir de la partida" (dos toques para confirmar). Las rondas que faltan se rearman con quienes quedan; si queda una sola persona, la partida termina. Puede volver con el mismo nombre y el código.

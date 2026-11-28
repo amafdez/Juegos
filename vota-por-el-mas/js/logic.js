@@ -6,6 +6,7 @@ export const ROUND_OPTIONS = [5, 10, 15, 20, 30];
 export const MODES = [
   { id: "2", label: "2 personas" },
   { id: "4", label: "4 personas" },
+  { id: "6", label: "6 personas" },
   { id: "mix", label: "Mezcla" },
 ];
 
@@ -70,10 +71,9 @@ export function pickQuestions({ bank, cats, rounds, seen = {}, rng = Math.random
 // ---------- Parejas / candidatos ----------
 
 function candidatesPerRound(mode, nPlayers, rng) {
-  const hi = Math.min(4, nPlayers);
-  if (mode === "2") return Math.min(2, nPlayers);
-  if (mode === "4") return hi;
-  return rng() < 0.5 ? Math.min(2, nPlayers) : hi;
+  if (mode === "2" || mode === "4" || mode === "6") return Math.min(Number(mode), nPlayers);
+  const sizes = [2, 4, 6];
+  return Math.min(sizes[Math.floor(rng() * sizes.length)], nPlayers);
 }
 
 const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);

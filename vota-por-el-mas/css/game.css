@@ -86,6 +86,7 @@ h1 { font-weight: 700; }
 }
 .vm-play .jg-vote { grid-template-columns: 1fr; grid-auto-rows: 1fr; min-height: 0; }
 .vm-play .jg-vote.is-4 { grid-template-columns: 1fr 1fr; }
+.vm-play .jg-vote.is-4 .jg-vote-opt { font-size: 22px; }
 .vm-play .jg-vote-opt { min-height: 0; font-size: 26px; overflow-wrap: anywhere; }
 .vm-play .jg-q { min-height: 120px; }
 .vm-foot { display: grid; gap: var(--space-2); justify-items: center; padding-top: var(--space-2); min-height: 52px; }

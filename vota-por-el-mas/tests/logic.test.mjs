@@ -52,7 +52,7 @@ test("pickQuestions: varias partidas seguidas no repiten hasta agotar el banco",
 
 test("planRounds: tamaños, parejas rotando, balance y público/privado", () => {
   const ids = ["a", "b", "c", "d", "e", "f"];
-  for (const mode of ["2", "4", "mix"]) {
+  for (const mode of ["2", "4", "6", "mix"]) {
     const plan = planRounds({ playerIds: ids, rounds: 15, mode });
     assert.equal(plan.length, 15);
     const sizes = new Set();
@@ -64,7 +64,8 @@ test("planRounds: tamaños, parejas rotando, balance y público/privado", () => 
     }
     if (mode === "2") assert.deepEqual([...sizes], [2]);
     if (mode === "4") assert.deepEqual([...sizes], [4]);
-    if (mode === "mix") assert.ok(sizes.has(2) && sizes.has(4), "mix debe usar 2 y 4");
+    if (mode === "6") assert.deepEqual([...sizes], [6]);
+    if (mode === "mix") assert.ok(sizes.has(2) && sizes.has(4) && sizes.has(6), "mix debe usar 2, 4 y 6");
     const vals = Object.values(appear);
     assert.ok(Math.max(...vals) - Math.min(...vals) <= 3, `desbalance ${JSON.stringify(appear)}`);
     for (let i = 2; i < plan.length; i++)

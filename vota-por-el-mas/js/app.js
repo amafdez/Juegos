@@ -585,7 +585,7 @@ function voteView(g) {
     questionBlock(r.q),
     h(
       "div",
-      { class: "jg-vote" + (r.cand.length === 4 ? " is-4" : ""), role: "group", "aria-label": "Elige una persona" },
+      { class: "jg-vote" + (r.cand.length >= 4 ? " is-4" : ""), role: "group", "aria-label": "Elige una persona" },
       r.cand.map((c) =>
         h(
           "button",
