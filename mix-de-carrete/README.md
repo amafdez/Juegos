@@ -1,10 +1,10 @@
 # Mix de carrete
 
-Mix de juegos para tomar sobre una sala con código de 4 letras. El host elige quién pasa las cartas (él o al azar entre celulares), los juegos incluidos, cuántas frases seguidas de Nunca nunca y Vota por el más (5, 10, 15) y las categorías (Solo chicas, Fiesta, Primos; Primos sin temas sexuales). Cada carta tiene un "?" con las reglas.
+Mix de juegos para tomar sobre una sala con código de 4 letras. Los códigos son palabras de 4 letras. El host elige quién pasa las cartas (él o al azar entre celulares), los juegos incluidos y las categorías (Solo chicas, Fiesta, Primos; Primos sin temas sexuales). Cada carta tiene un "?" con las reglas y un ícono de casa para terminar la partida (host) o salir (resto). Quien controla la carta puede pedir otra frase o pregunta, o cerrar la carta y pasar a la siguiente. Vota por el más se vota desde todos los celulares y la persona más votada toma de 1 a 3 tragos. En Espalda contra espalda, "Comenzar" muestra la primera pregunta, tocar la tarjeta cambia de pregunta y "Listo" pasa de ronda.
 
 ## Frecuencia
 
-`SHARE` en `js/engine.js` define qué porcentaje de las cartas es de cada juego: cartas de grupo 28, Nunca nunca 13, Vota 13, especiales 10, Verdad o reto 9, pregunta secreta 8, Regala o toma 6, Espalda contra espalda 6, Canciones 4, El siete 3. Nunca nunca y Vota duran varias cartas seguidas, así que su probabilidad de salir se ajusta por el largo de la serie. Además: nunca el mismo juego dos veces seguidas, descansos mínimos para los juegos largos (canciones, el siete) y como mucho 3 cartas seguidas sin una de grupo o especial.
+`SHARE` en `js/engine.js` define qué porcentaje de las cartas es de cada juego: cartas de grupo 28, Nunca nunca 11, Vota 9, especiales 10, Verdad o reto 10, pregunta secreta 9, Regala o toma 7, Espalda contra espalda 7, Canciones 5, El siete 4. Nunca nunca y Vota se quedan en pantalla hasta que quien controla pasa de carta, y cada aparición cuenta como una carta. Además: nunca el mismo juego dos veces seguidas, descansos mínimos para los juegos largos (canciones, el siete) y como mucho 3 cartas seguidas sin una de grupo o especial.
 
 ## Agregar contenido
 

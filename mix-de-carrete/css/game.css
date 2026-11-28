@@ -132,3 +132,9 @@ h1 { font-weight: 700; }
 .mx-card--toma { background: var(--butter-soft); }
 .mx-card--regla, .mx-card--dedo, .mx-card--curado { background: var(--butter); }
 .mx-card--secreta { background: var(--sky-soft); }
+.mx-title { flex: 1; text-align: center; margin: 0; }
+.mx-card.is-tappable { cursor: pointer; }
+.mx-vote { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); width: 100%; }
+.mx-vote .jg-vote-opt { min-height: 56px; overflow-wrap: anywhere; }
+.mx-results { width: 100%; }
+.mx-card .mx-target { font-size: 32px; }

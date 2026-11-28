@@ -6,14 +6,14 @@ export const GAMES = [
   {
     id: "nunca",
     name: "Nunca nunca",
-    series: true,
-    rules: "Se lee una frase que empieza con \"Nunca nunca he...\". Quien sí lo ha hecho toma un trago. Con \"Otra frase\" se cambia por otra. El host define cuántas frases seguidas salen.",
+    
+    rules: "Se lee una frase que empieza con \"Nunca nunca he...\". Quien sí lo ha hecho toma un trago. Con \"Otra frase\" sale otra; con \"Siguiente\" se cierra la carta y pasa a la siguiente.",
   },
   {
     id: "vota",
     name: "Vota por el más",
-    series: true,
-    rules: "Se lee una pregunta \"¿Quién es más probable que...?\". A la cuenta de tres, todas señalan a una persona a la vez. La más señalada toma un trago; si hay empate, toman todas las empatadas. Con \"Otra pregunta\" se cambia.",
+    
+    rules: "Todas votan desde su celular, incluidas las candidatas. Cuando votan todas (o quien controla muestra el resultado), la persona más votada toma los tragos que indique la carta; si hay empate, toman todas las empatadas. Con \"Otra pregunta\" hay una nueva votación; con \"Siguiente\" se pasa a otra carta.",
   },
   {
     id: "verdad",
@@ -23,7 +23,7 @@ export const GAMES = [
   {
     id: "espalda",
     name: "Espalda contra espalda",
-    rules: "Las dos personas indicadas se paran espalda con espalda. Se lee una pregunta \"¿Quién de las dos...?\". A la cuenta de tres, cada una dice en voz alta un nombre: el suyo o el de la otra. Si dicen el mismo nombre, esa persona toma 2 tragos. Si dicen nombres distintos, toman las dos 1 trago.",
+    rules: "Las dos personas indicadas se ponen espalda con espalda y se toca \"Comenzar\". Sale una pregunta \"¿Quién de las dos...?\". A la cuenta de tres, cada una dice en voz alta un nombre: el suyo o el de la otra. Si dicen el mismo nombre, esa persona toma 2 tragos; si dicen nombres distintos, toman las dos 1 trago. Al tocar la tarjeta sale otra pregunta de la misma ronda; con \"Listo\" termina la ronda y pasa a la siguiente carta.",
   },
   {
     id: "regala",

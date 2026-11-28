@@ -5,19 +5,19 @@ import { shuffle } from "./logic.js";
 
 export const ROUNDS = [5, 10, 15];
 
-// Frecuencia: porcentaje de las CARTAS que debería ser de cada juego (no de los sorteos).
-// Nunca nunca y Vota duran varias cartas seguidas, así que su probabilidad de salir se divide por el largo de la serie.
+// Frecuencia: porcentaje de las cartas que debería ser de cada juego. Nunca nunca y Vota por el más se quedan en pantalla
+// hasta que quien controla pasa a la siguiente carta, así que cada aparición cuenta como una carta.
 export const SHARE = {
   toma: 28,
-  nunca: 13,
-  vota: 13,
+  nunca: 11,
+  vota: 9,
   especial: 10,
-  verdad: 9,
-  secreta: 8,
-  regala: 6,
-  espalda: 6,
-  canciones: 4,
-  siete: 3,
+  verdad: 10,
+  secreta: 9,
+  regala: 7,
+  espalda: 7,
+  canciones: 5,
+  siete: 4,
 };
 const COOLDOWN = { canciones: 8, siete: 8, especial: 3, espalda: 3 }; // cartas mínimas entre dos apariciones
 const MAX_WITHOUT_GROUP = 3; // como mucho 3 cartas seguidas sin una de grupo o especial
@@ -27,8 +27,6 @@ export const DEFAULT_SETTINGS = {
   control: "host", // "host": el host pasa las cartas. "turnos": cada carta cae en el celular de alguien al azar.
   games: GAMES.map((g) => g.id),
   cats: ["fiesta"],
-  nunca: 5,
-  vota: 5,
 };
 
 const hash = (s) => {
@@ -119,10 +117,7 @@ function chooseType({ games, s, prev, players, rng }) {
     return pick(groupy, rng);
   }
 
-  const weights = options.map((g) => {
-    const len = GAMES.find((x) => x.id === g)?.series ? Math.max(1, Number(s[g]) || 5) : 1;
-    return (SHARE[g] || 5) / len;
-  });
+  const weights = options.map((g) => SHARE[g] || 5);
   const total = weights.reduce((a, b) => a + b, 0);
   let r = rng() * total;
   for (let i = 0; i < options.length; i++) {
@@ -141,19 +136,7 @@ export function nextCard({ settings, players, names = {}, lastId = null, hostId,
   const s = { ...DEFAULT_SETTINGS, ...settings };
   const enabled = (Array.isArray(s.games) ? s.games : Object.values(s.games || {})).filter((id) => GAMES.some((g) => g.id === id));
   const games = enabled.length ? enabled : ["nunca"];
-  let type;
-  let n = 1;
-  let total = 0;
-
-  if (prev && prev.total && prev.n < prev.total && games.includes(prev.type)) {
-    type = prev.type;
-    n = prev.n + 1;
-    total = prev.total;
-  } else {
-    type = chooseType({ games, s, prev, players, rng });
-    const def = GAMES.find((g) => g.id === type);
-    if (def.series) total = Number(s[type]) || 5;
-  }
+  const type = chooseType({ games, s, prev, players, rng });
 
   let controller = hostId;
   if (s.control === "turnos") {
@@ -167,7 +150,7 @@ export function nextCard({ settings, players, names = {}, lastId = null, hostId,
   if (type === "especial") realType = pick(ESPECIALES, rng).id;
 
   const ctx = { names, target: single, last: lastId };
-  const card = { type: realType, n, total, controller, ...content(realType, s, rng, used, ctx) };
+  const card = { type: realType, controller, ...content(realType, s, rng, used, ctx) };
   card.game = type;
   card.hist = prev ? [...(prev.hist || []), prev.game || prev.type].slice(-HISTORY) : [];
 
@@ -177,11 +160,20 @@ export function nextCard({ settings, players, names = {}, lastId = null, hostId,
     card.text = "";
     card.cid = "";
   }
+  if (realType === "vota") {
+    card.stage = "vote";
+    card.vid = "v" + Math.floor(rng() * 1e9);
+    card.cand = [...players];
+  }
   if (realType === "espalda") {
+    // Primero se ponen espalda con espalda ("ready"); al comenzar sale la primera pregunta ("play").
     const first = s.control === "turnos" ? controller : null;
     const pool = shuffle(players.filter((p) => p !== first), rng);
     card.target = first || pool.shift();
     card.target2 = pool[0];
+    card.stage = "ready";
+    card.text = "";
+    card.cid = "";
   }
 
   // Avisos que siguen activos unas cartas más (regla nueva, más curado).
@@ -192,18 +184,54 @@ export function nextCard({ settings, players, names = {}, lastId = null, hostId,
   return card;
 }
 
-// Cambia solo el texto de la carta actual (botón "Otra"), sin avanzar la serie.
-export function rerollCard({ settings, card, names = {}, lastId = null, used = {}, rng = Math.random }) {
+// Cambia solo el texto de la carta actual (botón "Otra"), sin avanzar de carta.
+export function rerollCard({ settings, card, names = {}, lastId = null, players = null, used = {}, rng = Math.random }) {
   const s = { ...DEFAULT_SETTINGS, ...settings };
   if (["siete", "regla", "dedo", "curado"].includes(card.type)) return card;
   if (card.type === "verdad" && card.stage === "pick") return card;
+  if (card.type === "espalda" && card.stage === "ready") return card;
   const extra = card.type === "verdad" ? { choice: card.choice } : {};
   const ctx = { names, target: card.target, last: lastId };
-  return { ...card, ...content(card.type, s, rng, { ...used, [card.cid]: true }, ctx, extra) };
+  const next = { ...card, ...content(card.type, s, rng, { ...used, [card.cid]: true }, ctx, extra) };
+  if (card.type === "vota") {
+    next.stage = "vote";
+    next.vid = "v" + Math.floor(rng() * 1e9);
+    if (players) next.cand = [...players];
+    delete next.result;
+  }
+  return next;
+}
+
+// Espalda contra espalda: ya están en posición, sale la primera pregunta.
+export function startEspalda({ settings, card, used = {}, rng = Math.random }) {
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  return { ...card, stage: "play", ...content("espalda", s, rng, used, { names: {} }) };
 }
 
 // Verdad o reto: la persona elige y aparece el texto.
 export function chooseTruthOrDare({ settings, card, choice, used = {}, rng = Math.random }) {
   const s = { ...DEFAULT_SETTINGS, ...settings };
   return { ...card, choice, stage: "shown", ...content("verdad", s, rng, used, { names: {} }, { choice }) };
+}
+
+// Vota por el más: cuenta los votos (solo de quienes están presentes y para candidatos de la carta).
+export function tallyVotes({ cand, votes = {}, voters }) {
+  const counts = Object.fromEntries(cand.map((c) => [c, 0]));
+  let voted = 0;
+  for (const [voter, choice] of Object.entries(votes || {})) {
+    if (voters && !voters.includes(voter)) continue;
+    if (!(choice in counts)) continue;
+    counts[choice]++;
+    voted++;
+  }
+  const max = Math.max(0, ...Object.values(counts));
+  const winners = max > 0 ? cand.filter((c) => counts[c] === max) : [];
+  return { counts, max, winners, voted };
+}
+
+// Cierra la votación: guarda el resultado y cuántos tragos recibe quien gane (1 a 3, al azar).
+export function revealVote({ card, votes, voters, rng = Math.random }) {
+  const t = tallyVotes({ cand: card.cand, votes, voters });
+  const sips = 1 + Math.floor(rng() * 3);
+  return { ...card, stage: "result", result: { counts: t.counts, winners: t.winners, max: t.max, voted: t.voted, sips } };
 }

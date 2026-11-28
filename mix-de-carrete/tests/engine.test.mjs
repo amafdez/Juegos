@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nextCard, SHARE } from "../js/engine.js";
+import { nextCard, SHARE, startEspalda, revealVote, tallyVotes } from "../js/engine.js";
 
 const ids = ["a", "b", "c", "d", "e"];
 const names = { a: "Ama", b: "Sofi", c: "Cata", d: "Javi", e: "Fran" };
@@ -11,7 +11,7 @@ test("nextCard: frecuencias cercanas a lo definido, sin repetir juego seguido ni
   const cnt = {};
   const N = 3000;
   for (let i = 0; i < N; i++) {
-    const c = nextCard({ settings: { cats: ["chicas", "fiesta", "primos"], nunca: 5, vota: 5 }, players: ids, names, lastId: "e", hostId: "a", prev, used });
+    const c = nextCard({ settings: { cats: ["chicas", "fiesta", "primos"] }, players: ids, names, lastId: "e", hostId: "a", prev, used });
     if (c.cid) used[c.cid] = true;
     cnt[c.game] = (cnt[c.game] || 0) + 1;
     assert.ok(!/[{}]/.test(c.text || ""), "placeholder sin reemplazar");
@@ -26,12 +26,25 @@ test("nextCard: frecuencias cercanas a lo definido, sin repetir juego seguido ni
   assert.ok(Object.keys(SHARE).every((g) => cnt[g] > 0), "todos los juegos salen");
 });
 
-test("nextCard: respeta los juegos elegidos y las series", () => {
+test("nextCard: respeta los juegos elegidos", () => {
   let prev = null;
   for (let i = 0; i < 40; i++) {
-    const c = nextCard({ settings: { games: ["nunca", "toma"], nunca: 5 }, players: ids, names, hostId: "a", prev });
+    const c = nextCard({ settings: { games: ["nunca", "toma"] }, players: ids, names, hostId: "a", prev });
     assert.ok(["nunca", "toma"].includes(c.type));
-    if (prev && prev.total && prev.n < prev.total) assert.equal(c.type, "nunca");
     prev = c;
   }
+});
+
+test("votación: espalda parte en posición, vota cuenta y define ganadoras", () => {
+  const e = nextCard({ settings: { games: ["espalda"] }, players: ids, names, hostId: "a" });
+  assert.equal(e.stage, "ready");
+  assert.equal(startEspalda({ settings: {}, card: e }).stage, "play");
+  const v = nextCard({ settings: { games: ["vota"] }, players: ids, names, hostId: "a" });
+  assert.deepEqual(v.cand, ids);
+  const r = revealVote({ card: v, votes: { a: "b", b: "b", c: "d", z: "b" }, voters: ids });
+  assert.deepEqual(r.result.winners, ["b"]);
+  assert.equal(r.result.counts.b, 2);
+  assert.ok(r.result.sips >= 1 && r.result.sips <= 3);
+  const tie = tallyVotes({ cand: ids, votes: { a: "b", b: "c" }, voters: ids });
+  assert.deepEqual(tie.winners.sort(), ["b", "c"]);
 });

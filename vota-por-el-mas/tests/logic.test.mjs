@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BANK, CATEGORIES } from "../js/questions.js";
-import { pickQuestions, planRounds, tallyRound, finalStats, makeCode, normalizeCode, cleanName, toArr, secondsLeft, fmtClock } from "../js/logic.js";
+import { pickQuestions, planRounds, tallyRound, finalStats, makeCode, CODE_WORDS, normalizeCode, cleanName, toArr, secondsLeft, fmtClock } from "../js/logic.js";
 
 test("banco: sin ids ni textos repetidos, todas con formato de pregunta", () => {
   const ids = new Set(BANK.map((q) => q.id));
@@ -111,7 +111,8 @@ test("finalStats: ranking por votos y rondas ganadas", () => {
 });
 
 test("utilidades", () => {
-  for (let i = 0; i < 200; i++) assert.match(makeCode(), /^[A-HJ-NP-Z]{4}$/);
+  for (let i = 0; i < 200; i++) assert.ok(CODE_WORDS.includes(makeCode()));
+  assert.ok(CODE_WORDS.every((w) => /^[A-Z]{4}$/.test(w)) && new Set(CODE_WORDS).size === CODE_WORDS.length);
   assert.equal(normalizeCode(" ab-c1d9 "), "ABCD");
   assert.equal(cleanName("   Sofi   Pérez   Muy Larga Nombre "), "Sofi Pérez Muy");
   assert.deepEqual(toArr({ 0: "a", 1: "b" }), ["a", "b"]);

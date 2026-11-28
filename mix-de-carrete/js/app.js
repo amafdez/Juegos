@@ -1,7 +1,7 @@
 import { createStore } from "./store.js";
 import { MAX_PLAYERS, MIN_PLAYERS, toArr, makeCode, normalizeCode, cleanName } from "./logic.js";
 import { GAMES, ESPECIALES, gameById } from "./cards.js";
-import { ROUNDS, DEFAULT_SETTINGS, nextCard, rerollCard, chooseTruthOrDare } from "./engine.js";
+import { DEFAULT_SETTINGS, nextCard, rerollCard, chooseTruthOrDare, startEspalda, revealVote, tallyVotes } from "./engine.js";
 import { CATEGORIES } from "./questions.js";
 
 const root = document.getElementById("app");
@@ -17,10 +17,8 @@ let homeMsg = "";
 let draftName = "";
 let draftCode = "";
 let rulesOpen = false;
-let endArmed = false;
-let leaveArmed = false;
-let armTimer = null;
-let leaveTimer = null;
+let homeOpen = false;
+let revealing = false;
 
 // ---------- utilidades ----------
 
@@ -148,6 +146,12 @@ function watchRoom(code) {
     // Si quien tenía el celular se salió, el host pasa la carta.
     const c = currentCard();
     if (val.status === "playing" && c && isHost() && !isPresent(c.controller)) advance();
+    // Cuando votan todas, quien controla muestra el resultado.
+    if (val.status === "playing" && c && c.type === "vota" && c.stage === "vote" && c.controller === session.pid) {
+      const present = sortedPlayerIds(val);
+      const t = tallyVotes({ cand: c.cand, votes: (val.game.votes && val.game.votes[c.vid]) || {}, voters: present });
+      if (t.voted >= present.length) reveal();
+    }
   });
 }
 
@@ -176,22 +180,9 @@ async function leaveGame() {
   } catch (e) {
     console.error(e);
   }
-  leaveArmed = false;
-  clearTimeout(leaveTimer);
+  homeOpen = false;
   homeMsg = "Saliste de la partida. Puedes volver con el mismo nombre y el código.";
   leave(false);
-}
-
-function askLeave() {
-  if (leaveArmed) return leaveGame();
-  leaveArmed = true;
-  render();
-  clearTimeout(leaveTimer);
-  leaveTimer = setTimeout(() => {
-    if (!leaveArmed) return;
-    leaveArmed = false;
-    render();
-  }, 4000);
 }
 
 async function closeRoom() {
@@ -237,28 +228,43 @@ function advance() {
   const players = sortedPlayerIds(room);
   const card = nextCard({ settings: settings(), players, names: namesMap(), lastId: lastJoined(), hostId: room.hostId, prev: currentCard(), used: usedMap() });
   rulesOpen = false;
-  return writeCard(card).then(() => store.set(roomPath("game/count"), Number(room.game.count || 0) + 1));
+  homeOpen = false;
+  const upd = { [roomPath("game/card")]: clean(card), [roomPath("game/votes")]: null, [roomPath("game/count")]: Number(room.game.count || 0) + 1 };
+  if (card.cid) upd[roomPath(`game/used/${card.cid}`)] = true;
+  return store.update(upd);
 }
 
-const reroll = () => writeCard(rerollCard({ settings: settings(), card: currentCard(), names: namesMap(), lastId: lastJoined(), used: usedMap() }));
+function reroll() {
+  const c = currentCard();
+  const card = rerollCard({ settings: settings(), card: c, names: namesMap(), lastId: lastJoined(), players: sortedPlayerIds(room), used: usedMap() });
+  const upd = { [roomPath("game/card")]: clean(card) };
+  if (card.cid) upd[roomPath(`game/used/${card.cid}`)] = true;
+  if (c.type === "vota") upd[roomPath("game/votes")] = null;
+  return store.update(upd);
+}
+
 const choose = (choice) => writeCard(chooseTruthOrDare({ settings: settings(), card: currentCard(), choice, used: usedMap() }));
+const beginEspalda = () => writeCard(startEspalda({ settings: settings(), card: currentCard(), used: usedMap() }));
+const votesNow = () => (room.game && room.game.votes && room.game.votes[currentCard().vid]) || {};
+const castVote = (candId) => {
+  const c = currentCard();
+  if (c.type !== "vota" || c.stage !== "vote") return;
+  return store.set(roomPath(`game/votes/${c.vid}/${session.pid}`), candId);
+};
+async function reveal() {
+  const c = currentCard();
+  if (revealing || c.type !== "vota" || c.stage !== "vote") return;
+  revealing = true;
+  try {
+    await writeCard(revealVote({ card: c, votes: votesNow(), voters: sortedPlayerIds(room) }));
+  } finally {
+    revealing = false;
+  }
+}
 
 function endGame() {
-  endArmed = false;
-  clearTimeout(armTimer);
+  homeOpen = false;
   return store.update({ [roomPath("game")]: null, [roomPath("status")]: "lobby" });
-}
-
-function askEnd() {
-  if (endArmed) return endGame();
-  endArmed = true;
-  render();
-  clearTimeout(armTimer);
-  armTimer = setTimeout(() => {
-    if (!endArmed) return;
-    endArmed = false;
-    render();
-  }, 4000);
 }
 
 // ---------- vistas ----------
@@ -368,11 +374,6 @@ function lobbyView() {
   const s = settings();
   const host = isHost();
   const n = sortedPlayerIds(room).length;
-  const roundsRow = (key, label) =>
-    s.games.includes(key)
-      ? h("div", { class: "vm-field" }, h("span", { class: "label" }, label), h("div", { class: "vm-chips" }, ROUNDS.map((r) => chip(String(r), Number(s[key]) === r, () => setSetting(key, r)))))
-      : null;
-
   const panel = host
     ? h(
         "div",
@@ -385,8 +386,6 @@ function lobbyView() {
           h("p", { class: "caption", style: "color:var(--ink-2)" }, s.control === "turnos" ? "Cada carta cae en el celular de alguien distinto. Esa persona la pasa." : "Solo tú pasas las cartas. Todos las ven en su celular.")
         ),
         h("div", { class: "vm-field" }, h("span", { class: "label" }, "Juegos"), h("div", { class: "vm-chips" }, GAMES.map((g) => chip(g.name, s.games.includes(g.id), () => toggleIn("games", g.id))))),
-        roundsRow("nunca", "Frases seguidas de Nunca nunca"),
-        roundsRow("vota", "Preguntas seguidas de Vota por el más"),
         h(
           "div",
           { class: "vm-field" },
@@ -425,6 +424,69 @@ function lobbyView() {
   ];
 }
 
+const houseIcon = () => {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "22");
+  svg.setAttribute("height", "22");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z");
+  svg.append(path);
+  return svg;
+};
+
+function voteBlock(c) {
+  const me = session.pid;
+  const present = sortedPlayerIds(room);
+  const mine = votesNow()[me];
+  const done = tallyVotes({ cand: c.cand, votes: votesNow(), voters: present }).voted;
+  const cand = c.cand.filter((id) => room.players[id]);
+  return [
+    h("p", { class: "question" }, c.text),
+    h(
+      "div",
+      { class: "mx-vote", role: "group", "aria-label": "Elige una persona" },
+      cand.map((id) => h("button", { class: "jg-vote-opt" + (mine === id ? " is-selected" : ""), type: "button", "aria-pressed": String(mine === id), onclick: () => castVote(id) }, nameOf(id)))
+    ),
+    h("p", { class: "caption", "aria-live": "polite" }, `${done} de ${present.length} votaron · ${mine ? "Puedes cambiar tu voto" : "Toca un nombre para votar"}`),
+  ];
+}
+
+function resultBlock(c) {
+  const r = c.result;
+  const cand = c.cand.filter((id) => room.players[id]);
+  const rows = [...cand].sort((a, b) => (r.counts[b] || 0) - (r.counts[a] || 0));
+  const total = Object.values(r.counts).reduce((a, b) => a + b, 0) || 1;
+  const winners = (r.winners || []).map(nameOf).join(" y ");
+  return [
+    h("p", { class: "question" }, c.text),
+    r.winners && r.winners.length
+      ? h("p", { class: "display mx-target" }, `${winners} ${r.winners.length > 1 ? "toman" : "toma"} ${r.sips} ${r.sips === 1 ? "trago" : "tragos"}`)
+      : h("p", { class: "answer" }, "Nadie votó. Nadie toma."),
+    h(
+      "div",
+      { class: "jg-results mx-results" },
+      rows.map((id) =>
+        h(
+          "div",
+          { class: "jg-result" + ((r.winners || []).includes(id) ? " is-winner" : ""), vars: { "--share": Math.round(((r.counts[id] || 0) / total) * 100) } },
+          h("span", { class: "bar" }),
+          h("span", { class: "name" }, nameOf(id)),
+          h("span"),
+          h("span", { class: "count" }, String(r.counts[id] || 0))
+        )
+      )
+    ),
+  ];
+}
+
 function cardView() {
   const c = currentCard();
   const esp = ESPECIALES.find((e) => e.id === c.type);
@@ -437,11 +499,13 @@ function cardView() {
   const head = h(
     "div",
     { class: "mx-head" },
-    h("div", {}, h("p", { class: "label" }, g.name), c.total ? h("p", { class: "caption", style: "color:var(--ink-2);margin:0" }, `${c.n} de ${c.total}`) : null),
+    h("button", { class: "mx-help", type: "button", "aria-pressed": String(homeOpen), "aria-label": "Inicio", onclick: () => { homeOpen = !homeOpen; render(); } }, houseIcon()),
+    h("p", { class: "label mx-title" }, g.name),
     h("button", { class: "mx-help", type: "button", "aria-pressed": String(rulesOpen), "aria-label": "Reglas del juego", onclick: () => { rulesOpen = !rulesOpen; render(); } }, "?")
   );
 
   const body = [];
+  let cardClick = null;
   if (c.type === "verdad") {
     body.push(h("p", { class: "label" }, "Le toca a"), h("p", { class: "display mx-target" }, nameOf(c.target)));
     if (c.stage === "pick") {
@@ -450,8 +514,21 @@ function cardView() {
     } else {
       body.push(h("p", { class: "label" }, c.choice === "reto" ? "Reto" : "Verdad"), h("p", { class: "question" }, c.text), h("p", { class: "caption" }, "Si no lo hace, toma 2 tragos."));
     }
+  } else if (c.type === "vota") {
+    body.push(...(c.stage === "result" && c.result ? resultBlock(c) : voteBlock(c)));
   } else if (c.type === "espalda") {
-    body.push(h("p", { class: "label" }, "Espalda contra espalda"), h("p", { class: "display mx-target" }, `${nameOf(c.target)} y ${nameOf(c.target2)}`), h("p", { class: "question" }, c.text));
+    body.push(h("p", { class: "display mx-target" }, `${nameOf(c.target)} y ${nameOf(c.target2)}`));
+    if (c.stage === "ready") {
+      body.push(h("p", { class: "question" }, "Pónganse espalda con espalda."));
+      if (controls) body.push(btn("Comenzar", "jg-btn--pink", beginEspalda));
+      else body.push(h("p", { class: "caption" }, `${nameOf(c.controller)} toca "Comenzar" cuando estén listos.`));
+    } else {
+      body.push(h("p", { class: "question" }, c.text));
+      if (controls) {
+        body.push(h("p", { class: "caption" }, "Toca la tarjeta para otra pregunta. Toca Listo para pasar de ronda."));
+        cardClick = reroll;
+      }
+    }
   } else if (c.type === "regala") {
     body.push(h("p", { class: "label" }, "Le toca a"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text));
   } else if (c.type === "canciones") {
@@ -470,28 +547,44 @@ function cardView() {
     body.push(h("p", { class: "question" }, c.text));
   }
 
-  const canReroll = ["nunca", "vota", "espalda", "regala", "canciones", "toma"].includes(c.type) || c.type === "secreta" || (c.type === "verdad" && c.stage === "shown");
+  const canReroll = ["nunca", "regala", "canciones", "toma", "secreta"].includes(c.type) || (c.type === "vota") || (c.type === "verdad" && c.stage === "shown");
   const label = { nunca: "Otra frase", vota: "Otra pregunta" }[c.type] || "Otra";
+  const nextLabel = c.type === "espalda" ? "Listo" : "Siguiente";
+  const actions = [];
+  if (controls || (host && s.control === "host")) actions.push(btn(nextLabel, "jg-btn--pink", advance));
+  else if (host) actions.push(btn("Pasar turno", "jg-btn--sky", advance));
+  if (controls && c.type === "vota" && c.stage === "vote") actions.unshift(btn("Mostrar resultado", "jg-btn--sky", reveal));
+  if (controls && canReroll && !(c.type === "espalda")) actions.push(btn(label, "jg-btn--ghost", reroll));
   const foot = h(
     "div",
     { class: "mx-foot" },
-    controls || host
-      ? h(
-          "div",
-          { class: "vm-actions" },
-          controls || (host && s.control === "host") ? btn("Siguiente", "jg-btn--pink", advance) : btn("Pasar turno", "jg-btn--sky", advance),
-          controls && canReroll ? btn(label, "jg-btn--ghost", reroll) : null
-        )
-      : h("p", { class: "caption", style: "color:var(--ink-2)" }, `Controla ${nameOf(c.controller)}`),
-    controls && s.control === "turnos" ? h("p", { class: "caption", style: "color:var(--ink-2)" }, "Te tocó el celular. Pasa la carta cuando terminen.") : null,
-    host ? btn(endArmed ? "Toca otra vez para terminar" : "Terminar partida", "jg-btn--ghost", askEnd) : btn(leaveArmed ? "Toca otra vez para salir" : "Salir de la partida", "jg-btn--ghost", askLeave)
+    actions.length ? h("div", { class: "vm-actions" }, actions) : h("p", { class: "caption", style: "color:var(--ink-2)" }, `Controla ${nameOf(c.controller)}`),
+    controls && s.control === "turnos" ? h("p", { class: "caption", style: "color:var(--ink-2)" }, "Te tocó el celular. Pasa la carta cuando terminen.") : null
   );
+
+  const cardEl = h("div", { class: `mx-card mx-card--${c.type}` }, body);
+  if (cardClick) {
+    cardEl.classList.add("is-tappable");
+    cardEl.addEventListener("click", (e) => {
+      if (!e.target.closest("button")) cardClick();
+    });
+  }
+
+  const homePanel = homeOpen
+    ? h(
+        "div",
+        { class: "jg-card mx-rules" },
+        h("p", { class: "answer" }, host ? "¿Terminar la partida y volver a la sala?" : "¿Salir de la partida?"),
+        h("div", { class: "vm-actions" }, btn(host ? "Terminar" : "Salir", "jg-btn--pink", host ? endGame : leaveGame), btn("Seguir jugando", "jg-btn--ghost", () => { homeOpen = false; render(); }))
+      )
+    : null;
 
   return h(
     "div",
     { class: "mx-play" },
     head,
-    h("div", { class: `mx-card mx-card--${c.type}` }, body),
+    homePanel,
+    cardEl,
     c.banners && c.banners.length ? h("div", { class: "mx-banners" }, c.banners.map((b) => h("span", { class: "vm-tag" }, `${b.t} · ${b.left > 1 ? b.left - 1 + " cartas más" : "última carta"}`))) : null,
     rulesOpen ? h("div", { class: "jg-card mx-rules" }, h("p", { class: "label" }, `Reglas: ${g.name}`), h("p", { class: "body" }, g.rules)) : null,
     foot
@@ -505,7 +598,7 @@ function buildScreen() {
   if (room.status === "lobby") return { key: "lobby", kids: lobbyView(), cls: "" };
   const c = currentCard();
   if (!c) return { key: "wait", kids: [h("p", { class: "body" }, "Cargando partida")], cls: "" };
-  return { key: `card-${room.game.count || 0}-${c.cid}-${c.stage || ""}`, kids: [cardView()], cls: "vm-screen--play" };
+  return { key: `card-${room.game.count || 0}-${c.cid}-${c.vid || ""}-${c.stage || ""}`, kids: [cardView()], cls: "vm-screen--play" };
 }
 
 function render() {
