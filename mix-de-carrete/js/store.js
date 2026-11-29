@@ -35,7 +35,10 @@ async function firebaseStore(cfg) {
     update: (map) => fb.update(fb.ref(db), map),
     remove: (path) => fb.remove(fb.ref(db, path)),
     watch(path, cb) {
-      return fb.onValue(fb.ref(db, path), (snap) => cb(snap.val()));
+      return fb.onValue(fb.ref(db, path), (snap) => cb(snap.val()), (err) => {
+        console.error(err);
+        cb(undefined, err);
+      });
     },
     // diferencia entre el reloj de este teléfono y el del servidor, para que el temporizador sea igual en todos
     serverOffset(cb) {

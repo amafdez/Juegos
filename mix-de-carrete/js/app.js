@@ -128,7 +128,19 @@ function enter(s) {
 function watchRoom(code) {
   if (unwatch) unwatch();
   let first = true;
-  unwatch = store.watch(`rooms/${code}`, (val) => {
+  const timer = setTimeout(() => {
+    if (first && session) {
+      homeMsg = "No pude conectar con la sala. Revisa tu internet.";
+      leave(false);
+    }
+  }, 8000);
+  unwatch = store.watch(`rooms/${code}`, (val, err) => {
+    clearTimeout(timer);
+    if (err) {
+      homeMsg = "No tengo permiso para leer la sala. Revisa las reglas de Firebase.";
+      leave(false);
+      return;
+    }
     room = val;
     if (!session) return;
     if (!val) {
@@ -476,7 +488,7 @@ function resultBlock(c) {
       rows.map((id) =>
         h(
           "div",
-          { class: "jg-result" + ((r.winners || []).includes(id) ? " is-winner" : ""), vars: { "--share": Math.round(((r.counts[id] || 0) / total) * 100) } },
+          { class: "jg-result" + ((r.winners || []).includes(id) ? " is-winner" : ""), style: `--share:${Math.round(((r.counts[id] || 0) / total) * 100)}` },
           h("span", { class: "bar" }),
           h("span", { class: "name" }, nameOf(id)),
           h("span"),
@@ -618,7 +630,10 @@ function render() {
 async function boot() {
   root.replaceChildren(h("main", { class: "vm-screen" }, h("p", { class: "body" }, "Cargando")));
   try {
-    store = await createStore();
+    store = await Promise.race([
+      createStore(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000)),
+    ]);
   } catch (e) {
     console.error(e);
     root.replaceChildren(h("main", { class: "vm-screen" }, h("p", { class: "vm-error" }, "No pude cargar Firebase. Revisa firebase-config.js y tu internet.")));
@@ -626,8 +641,19 @@ async function boot() {
   }
   draftName = localStorage.getItem("vpm-name") || "";
   session = loadSession();
-  if (session) watchRoom(session.code);
-  else render();
+  try {
+    if (session) watchRoom(session.code);
+    else render();
+  } catch (e) {
+    console.error(e);
+    saveSession(null);
+    session = null;
+    render();
+  }
 }
+
+window.addEventListener("error", (ev) => {
+  if (root.textContent.trim() === "Cargando") root.replaceChildren(h("main", { class: "vm-screen" }, h("p", { class: "vm-error" }, "Error: " + (ev.message || "desconocido"))));
+});
 
 boot();
