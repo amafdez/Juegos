@@ -113,7 +113,7 @@
       hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere;
     }
     .cell:active { transform: scale(.96); }
-    .cell.is-done { color: var(--ink); }
+    .cell.is-done { color: var(--ink); padding-top: 20px; }
     .cell.is-done:nth-child(3n+1) { background: var(--pink); }
     .cell.is-done:nth-child(3n+2) { background: var(--sky); }
     .cell.is-done:nth-child(3n) { background: var(--butter); }
@@ -144,6 +144,19 @@
     .confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
     @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
+    /* Ranking */
+    .rank { display: grid; gap: 8px; }
+    .rank h2 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
+    .rank ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .rank li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; background: var(--night-2); border-radius: 14px; padding: 10px 14px; font-size: 18px; }
+    .rank li .pos { color: var(--cream-2); font-size: 16px; }
+    .rank li .score { font-size: 14px; color: var(--cream-2); white-space: nowrap; }
+    .rank li.is-me { background: var(--cell); box-shadow: 0 0 0 2px var(--pink) inset; }
+    .rank li.is-first { background: var(--butter); color: var(--ink); }
+    .rank li.is-first .pos, .rank li.is-first .score { color: var(--ink); }
+    .rank .empty { font-size: 15px; color: var(--cream-2); margin: 0; }
+    .err { font-size: 15px; line-height: 20px; color: var(--pink); margin: 0; }
+
     [hidden] { display: none !important; }
     @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .confetti { display: none; } }
   </style>
@@ -161,6 +174,7 @@
     <section class="join" id="join">
       <p class="sub">Escribe tu nombre y te toca una cartilla propia. Cada una tiene las misiones en otro orden.</p>
       <input id="name" type="text" autocomplete="given-name" maxlength="20" placeholder="Tu nombre" aria-label="Tu nombre">
+      <p class="err" id="joinErr" hidden></p>
       <button class="btn btn--pink" id="start">Dame mi cartilla</button>
     </section>
 
@@ -172,6 +186,11 @@
       </div>
       <div class="card" id="card" role="grid" aria-label="Cartilla de bingo"></div>
       <p class="hint">Toca una misión cuando la cumplas. Línea: 4 seguidas en fila, columna o diagonal. Bingo: cartilla llena.</p>
+      <section class="rank" aria-live="polite">
+        <h2>Ranking de la noche</h2>
+        <ol id="rankList"></ol>
+        <p class="empty" id="rankInfo">Conectando…</p>
+      </section>
       <div class="actions">
         <button class="btn btn--sky" id="share">Compartir link</button>
         <button class="btn btn--ghost" id="reset">Cambiar de nombre</button>
@@ -189,7 +208,9 @@
   <div class="confetti" id="confetti" aria-hidden="true"></div>
 
   <script>
-    // Para cambiar las misiones, edita esta lista. Se eligen 16 al azar por persona.
+    // Misiones que salen en todas las cartillas (en distinto lugar).
+    const ALWAYS = ["No pelear"];
+    // Para cambiar las misiones, edita esta lista. Se completan las 16 al azar por persona.
     const MISSIONS = [
       "Bailar una de ABBA",
       "Foto grupal en el baño",
@@ -238,9 +259,9 @@
     }
     function cardFor(name) {
       const r = rng(seedFrom(name.trim().toLowerCase()));
-      const list = MISSIONS.slice();
-      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-      return list.slice(0, SIZE * SIZE);
+      const shuffle = (list) => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+      const rest = shuffle(MISSIONS.filter((m) => !ALWAYS.includes(m))).slice(0, SIZE * SIZE - ALWAYS.length);
+      return shuffle(ALWAYS.concat(rest));
     }
     const LINES = (() => {
       const L = [];
@@ -252,6 +273,77 @@
       L.push([...Array(SIZE)].map((_, i) => i * SIZE + (SIZE - 1 - i)));
       return L;
     })();
+
+    // ---------- Ranking compartido (Firebase, mismo proyecto que los otros juegos) ----------
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCrsSs8p59kn8EfZvf1Kh4Gv30g1dtuiSg",
+      authDomain: "juego-fda50.firebaseapp.com",
+      databaseURL: "https://juego-fda50-default-rtdb.firebaseio.com",
+      projectId: "juego-fda50",
+      appId: "1:213065237186:web:156ba84d031c37e674b15b",
+    };
+    // Una sala por noche: la noche "cambia" a las 12 del día en Chile, así un carrete que pasa la medianoche sigue siendo el mismo.
+    function nightId() {
+      const d = new Date(Date.now() - 12 * 3600 * 1000);
+      const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+      return parts.replace(/-/g, "");
+    }
+    const ROOM = "rooms/bingo-disco-" + nightId() + "/players/";
+    const playerKey = (name) => name.trim().toLowerCase().replace(/[.#$\[\]\/]/g, "_").slice(0, 40) || "_";
+    function deviceId() {
+      try {
+        let id = localStorage.getItem("bingo-disco-device");
+        if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("bingo-disco-device", id); }
+        return id;
+      } catch (e) { return "anon"; }
+    }
+    let db = null, fb = null, ranking = {}, offline = false;
+    const OFFLINE_MSG = "Sin conexión: el ranking no se está actualizando. La cartilla sí funciona.";
+    async function connect() {
+      try {
+        const base = "https://www.gstatic.com/firebasejs/10.14.1";
+        const [{ initializeApp }, mod] = await Promise.all([import(base + "/firebase-app.js"), import(base + "/firebase-database.js")]);
+        fb = mod; db = fb.getDatabase(initializeApp(FIREBASE_CONFIG));
+        fb.onValue(fb.ref(db, ROOM.slice(0, -1)), (snap) => { ranking = snap.val() || {}; renderRank(); },
+          () => { offline = true; renderRank(); });
+        publish();
+      } catch (e) { offline = true; renderRank(); }
+    }
+    function scoreOf(done) {
+      const count = done.filter(Boolean).length;
+      const lines = LINES.filter((l) => l.every((i) => done[i])).length;
+      return { count, lines, full: count === SIZE * SIZE };
+    }
+    function publish() {
+      if (!db || !state) return;
+      const sc = scoreOf(state.done);
+      const prev = ranking[playerKey(state.name)];
+      const better = !prev || sc.full !== prev.full || sc.lines !== prev.lines || sc.count !== prev.count;
+      fb.set(fb.ref(db, ROOM + playerKey(state.name)), {
+        name: state.name, device: deviceId(), count: sc.count, lines: sc.lines, full: sc.full,
+        at: better ? fb.serverTimestamp() : (prev.at || fb.serverTimestamp()),
+      }).catch(() => {});
+    }
+    function unpublish(name) { if (db) fb.remove(fb.ref(db, ROOM + playerKey(name))).catch(() => {}); }
+    function renderRank() {
+      const list = $("rankList"); list.innerHTML = "";
+      const rows = Object.values(ranking).filter((r) => r && r.name);
+      // Orden: bingo primero, después más líneas, después más misiones; en empate gana la que llegó antes.
+      rows.sort((a, b) => (b.full - a.full) || (b.lines - a.lines) || (b.count - a.count) || ((a.at || 0) - (b.at || 0)));
+      rows.forEach((r, i) => {
+        const li = document.createElement("li");
+        if (i === 0 && r.count > 0) li.classList.add("is-first");
+        if (state && playerKey(r.name) === playerKey(state.name)) li.classList.add("is-me");
+        const pos = document.createElement("span"); pos.className = "pos"; pos.textContent = (i + 1) + ".";
+        const nm = document.createElement("span"); nm.textContent = r.name;
+        const sc = document.createElement("span"); sc.className = "score";
+        const m = r.count === 1 ? "1 misión" : r.count + " misiones";
+        sc.textContent = r.full ? "Bingo" : r.lines ? (r.lines === 1 ? "1 línea" : r.lines + " líneas") + " · " + m : m;
+        li.append(pos, nm, sc); list.appendChild(li);
+      });
+      $("rankInfo").hidden = rows.length > 0 && !offline;
+      $("rankInfo").textContent = offline ? OFFLINE_MSG : !db ? "Conectando…" : "Todavía nadie en el ranking.";
+    }
 
     function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } }
     function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
@@ -292,6 +384,7 @@
       const before = { lines: LINES.filter((l) => l.every((k) => state.done[k])).length, full: state.done.every(Boolean) };
       state.done[i] = !state.done[i];
       save(state);
+      publish();
       const after = render(state.done[i] ? i : -1);
       if (navigator.vibrate && state.done[i]) navigator.vibrate(15);
       if (after.full && !before.full) celebrate("Bingo", "bingo", "Cartilla llena. Eres la reina de la pista.");
@@ -319,16 +412,22 @@
     $("start").addEventListener("click", () => {
       const n = $("name").value.trim();
       if (!n) { $("name").focus(); return; }
+      const other = ranking[playerKey(n)];
+      if (other && other.device && other.device !== deviceId()) {
+        $("joinErr").textContent = "Ya hay una " + other.name + " en el ranking de hoy. Agrega tu inicial, por ejemplo " + n + " " + "F.";
+        $("joinErr").hidden = false; return;
+      }
+      $("joinErr").hidden = true;
       const prev = load();
       // Si vuelve con el mismo nombre, conserva lo que ya había tachado.
       state = prev && prev.name.toLowerCase() === n.toLowerCase() ? prev : { name: n, done: Array(SIZE * SIZE).fill(false) };
       state.name = n;
-      save(state); render();
+      save(state); render(); publish(); renderRank();
     });
     $("name").addEventListener("keydown", (e) => { if (e.key === "Enter") $("start").click(); });
     $("toastOk").addEventListener("click", () => $("toast").classList.remove("show"));
     $("reset").addEventListener("click", () => {
-      if (state) $("name").value = state.name;
+      if (state) { $("name").value = state.name; unpublish(state.name); }
       state = null; render();
     });
     $("share").addEventListener("click", async () => {
@@ -340,6 +439,7 @@
     });
 
     render();
+    connect();
   </script>
 </body>
 </html>
