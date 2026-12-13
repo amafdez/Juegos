@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c0b16">
+  <title>Bingo disco</title>
+  <meta property="og:title" content="Bingo disco">
+  <meta property="og:description" content="Tu cartilla de misiones para la noche con las amigas.">
+  <link rel="icon" href="data:,">
+  <style>
+    @font-face {
+      font-family: "Astrid Grotesk";
+      src: url("fonts/AstridGrotesk-Bold.otf") format("opentype");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      --night: #1c0b16;
+      --night-2: #2c1424;
+      --cell: #3a1c30;
+      --cream: #fff8ee;
+      --cream-2: #e6cbd8;
+      --ink: #4a2336;
+      --pink: #f28cb0;
+      --sky: #86cdf2;
+      --butter: #f7d56a;
+      --sage: #a8cf98;
+      --font: "Astrid Grotesk", "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--night);
+      color: var(--cream);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    /* Luces de pista: puntos que giran lento detrás de todo */
+    .lights {
+      position: fixed; inset: -50%;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(242,140,176,.22) 0 2px, transparent 3px) 0 0/46px 46px,
+        radial-gradient(circle at 70% 60%, rgba(134,205,242,.20) 0 2px, transparent 3px) 0 0/58px 58px,
+        radial-gradient(circle at 40% 80%, rgba(247,213,106,.18) 0 1.5px, transparent 2.5px) 0 0/34px 34px;
+      animation: spin 90s linear infinite;
+      pointer-events: none; z-index: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .app {
+      position: relative; z-index: 1;
+      max-width: 520px; margin: 0 auto;
+      padding: max(20px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+      display: grid; gap: 20px;
+    }
+    /* Bola disco hecha con CSS */
+    .ball {
+      width: 64px; height: 64px; border-radius: 50%; justify-self: center;
+      background:
+        linear-gradient(90deg, rgba(28,11,22,.55) 1px, transparent 1px) 0 0/8px 8px,
+        linear-gradient(0deg, rgba(28,11,22,.55) 1px, transparent 1px) 0 0/8px 8px,
+        radial-gradient(circle at 32% 28%, #fff 0 8%, var(--sky) 30%, var(--pink) 62%, #7a4a66 100%);
+      box-shadow: 0 0 28px rgba(242,140,176,.45), 0 0 60px rgba(134,205,242,.25);
+      animation: shimmer 4s linear infinite;
+      position: relative;
+    }
+    .ball::before { content: ""; position: absolute; left: 50%; top: -22px; width: 1px; height: 22px; background: var(--cream-2); }
+    @keyframes shimmer { to { background-position: 8px 0, 0 8px, 0 0; } }
+    header { display: grid; gap: 6px; text-align: center; }
+    .label { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--cream-2); margin: 0; }
+    h1 { margin: 0; font-size: 52px; line-height: .95; letter-spacing: -.03em; font-weight: 700; }
+    h1 span { color: var(--pink); }
+    .sub { margin: 0; font-size: 17px; line-height: 24px; color: var(--cream-2); }
+
+    /* Botones: píldora plana, sin borde, sin íconos */
+    .btn {
+      font: 700 18px/22px var(--font); min-height: 44px; padding: 0 20px;
+      border: 0; border-radius: 999px; color: var(--ink); cursor: pointer;
+    }
+    .btn--pink { background: var(--pink); }
+    .btn--sky { background: var(--sky); }
+    .btn--ghost { background: transparent; color: var(--cream-2); text-decoration: underline; text-underline-offset: 3px; padding: 0 8px; font-size: 15px; }
+    .btn:active { filter: brightness(.9); }
+
+    /* Pantalla de nombre */
+    .join { display: grid; gap: 12px; }
+    .join input {
+      font: 700 22px/28px var(--font); color: var(--cream); background: var(--night-2);
+      border: 1.5px solid #7a4a66; border-radius: 14px; padding: 14px 16px; width: 100%;
+    }
+    .join input::placeholder { color: #a7869a; }
+    .join input:focus { outline: 2px solid var(--pink); outline-offset: 2px; border-color: transparent; }
+
+    /* Estado */
+    .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .status .who { font-size: 22px; }
+    .pill { font-size: 14px; padding: 6px 12px; border-radius: 999px; background: var(--night-2); color: var(--cream-2); white-space: nowrap; }
+    .pill.is-line { background: var(--sky); color: var(--ink); }
+    .pill.is-bingo { background: var(--butter); color: var(--ink); }
+
+    /* Cartilla */
+    .card { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .cell {
+      font: 700 14px/17px var(--font); color: var(--cream);
+      background: var(--cell); border: 0; border-radius: 14px;
+      aspect-ratio: 1 / 1.08; padding: 8px 6px;
+      display: grid; place-items: center; text-align: center;
+      cursor: pointer; position: relative; overflow: hidden;
+      transition: transform .12s, background .2s;
+      hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere;
+    }
+    .cell:active { transform: scale(.96); }
+    .cell.is-done { color: var(--ink); }
+    .cell.is-done:nth-child(3n+1) { background: var(--pink); }
+    .cell.is-done:nth-child(3n+2) { background: var(--sky); }
+    .cell.is-done:nth-child(3n) { background: var(--butter); }
+    .cell.is-done .txt { text-decoration: line-through; text-decoration-thickness: 2px; }
+    .cell.is-done::after {
+      content: "Lista"; position: absolute; top: 6px; right: 8px;
+      font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .7;
+    }
+    .cell.is-win { box-shadow: 0 0 0 3px var(--cream) inset; }
+    .cell.pop { animation: pop .3s ease-out; }
+    @keyframes pop { 50% { transform: scale(1.08); } }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .hint { font-size: 14px; line-height: 20px; color: var(--cream-2); text-align: center; margin: 0; }
+
+    /* Aviso de bingo */
+    .toast {
+      position: fixed; inset: 0; z-index: 5; display: none; place-items: center;
+      background: rgba(28,11,22,.82); padding: 24px;
+    }
+    .toast.show { display: grid; animation: fade .25s ease-out; }
+    @keyframes fade { from { opacity: 0; } }
+    .toast-box { text-align: center; display: grid; gap: 14px; justify-items: center; }
+    .toast-big { font-size: 84px; line-height: .9; letter-spacing: -.03em; margin: 0; }
+    .toast-big.line { color: var(--sky); }
+    .toast-big.bingo { color: var(--butter); }
+    .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+    .confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .confetti { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="lights" aria-hidden="true"></div>
+  <div class="app">
+    <div class="ball" aria-hidden="true"></div>
+    <header>
+      <p class="label">Noche de amigas</p>
+      <h1>Bingo <span>disco</span></h1>
+    </header>
+
+    <!-- Paso 1: nombre -->
+    <section class="join" id="join">
+      <p class="sub">Escribe tu nombre y te toca una cartilla propia. Cada una tiene las misiones en otro orden.</p>
+      <input id="name" type="text" autocomplete="given-name" maxlength="20" placeholder="Tu nombre" aria-label="Tu nombre">
+      <button class="btn btn--pink" id="start">Dame mi cartilla</button>
+    </section>
+
+    <!-- Paso 2: cartilla -->
+    <section id="game" hidden style="display:grid;gap:16px">
+      <div class="status">
+        <div class="who" id="who"></div>
+        <div class="pill" id="pill">0 de 16</div>
+      </div>
+      <div class="card" id="card" role="grid" aria-label="Cartilla de bingo"></div>
+      <p class="hint">Toca una misión cuando la cumplas. Línea: 4 seguidas en fila, columna o diagonal. Bingo: cartilla llena.</p>
+      <div class="actions">
+        <button class="btn btn--sky" id="share">Compartir link</button>
+        <button class="btn btn--ghost" id="reset">Cambiar de nombre</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="dialog" aria-live="assertive">
+    <div class="toast-box">
+      <p class="toast-big" id="toastBig">Línea</p>
+      <p class="sub" id="toastSub">Grítalo en la pista.</p>
+      <button class="btn btn--pink" id="toastOk">Seguir bailando</button>
+    </div>
+  </div>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+
+  <script>
+    // Para cambiar las misiones, edita esta lista. Se eligen 16 al azar por persona.
+    const MISSIONS = [
+      "Bailar una de ABBA",
+      "Foto grupal en el baño",
+      "Que te inviten un trago",
+      "Pedirle una canción al DJ",
+      "Bailar con alguien que no conoces",
+      "Cantar un coro a todo pulmón",
+      "Armar un trencito",
+      "Encontrarse a alguien del colegio",
+      "Coreografía de las amigas",
+      "Cumplido a una desconocida",
+      "Ir al baño en grupo",
+      "Bailar un reggaetón antiguo",
+      "Foto con alguien del staff",
+      "Sacar a bailar a la que no quería",
+      "Alguien se pierde del grupo",
+      "Una se encuentra con su ex",
+      "Conseguir un Instagram",
+      "Un tema entero con los ojos cerrados",
+      "Que suene Shakira",
+      "Abrazo grupal en la pista",
+      "Gritar \"¡ESTE TEMA!\"",
+      "Video en cámara lenta",
+      "Brindis por algo cursi",
+      "Alguien se saca los zapatos",
+      "Amiga nueva en la fila del baño",
+      "Que suene un tema de los 2000",
+      "Inventar un paso de baile",
+      "Ronda de agua para todas",
+      "Comer algo a la salida",
+      "Bailar lento una canción rápida",
+      "Selfie con la bola disco",
+      "Alguien pierde algo (y aparece)"
+    ];
+    const SIZE = 4;
+    const KEY = "bingo-disco-v1";
+
+    // Barajado con semilla: el mismo nombre da la misma cartilla en cualquier teléfono.
+    function seedFrom(str) {
+      let h = 1779033703 ^ str.length;
+      for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+      return h >>> 0;
+    }
+    function rng(a) {
+      return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    }
+    function cardFor(name) {
+      const r = rng(seedFrom(name.trim().toLowerCase()));
+      const list = MISSIONS.slice();
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+      return list.slice(0, SIZE * SIZE);
+    }
+    const LINES = (() => {
+      const L = [];
+      for (let i = 0; i < SIZE; i++) {
+        L.push([...Array(SIZE)].map((_, j) => i * SIZE + j));
+        L.push([...Array(SIZE)].map((_, j) => j * SIZE + i));
+      }
+      L.push([...Array(SIZE)].map((_, i) => i * SIZE + i));
+      L.push([...Array(SIZE)].map((_, i) => i * SIZE + (SIZE - 1 - i)));
+      return L;
+    })();
+
+    function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } }
+    function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+
+    let state = load();
+    const $ = (id) => document.getElementById(id);
+
+    function render(popIndex) {
+      $("join").hidden = !!state;
+      $("game").hidden = !state;
+      if (!state) { $("name").focus(); return; }
+      const missions = cardFor(state.name);
+      $("who").textContent = state.name;
+      const done = state.done;
+      const winLines = LINES.filter((l) => l.every((i) => done[i]));
+      const winCells = new Set(winLines.flat());
+      const count = done.filter(Boolean).length;
+      const card = $("card");
+      card.innerHTML = "";
+      missions.forEach((m, i) => {
+        const b = document.createElement("button");
+        b.className = "cell" + (done[i] ? " is-done" : "") + (winCells.has(i) ? " is-win" : "") + (i === popIndex ? " pop" : "");
+        b.setAttribute("aria-pressed", done[i] ? "true" : "false");
+        const t = document.createElement("span"); t.className = "txt"; t.textContent = m;
+        b.appendChild(t);
+        b.addEventListener("click", () => toggle(i));
+        card.appendChild(b);
+      });
+      const pill = $("pill");
+      pill.className = "pill";
+      if (count === SIZE * SIZE) { pill.textContent = "Bingo"; pill.classList.add("is-bingo"); }
+      else if (winLines.length) { pill.textContent = winLines.length === 1 ? "1 línea" : winLines.length + " líneas"; pill.classList.add("is-line"); }
+      else { pill.textContent = count + " de " + SIZE * SIZE; }
+      return { lines: winLines.length, full: count === SIZE * SIZE };
+    }
+
+    function toggle(i) {
+      const before = { lines: LINES.filter((l) => l.every((k) => state.done[k])).length, full: state.done.every(Boolean) };
+      state.done[i] = !state.done[i];
+      save(state);
+      const after = render(state.done[i] ? i : -1);
+      if (navigator.vibrate && state.done[i]) navigator.vibrate(15);
+      if (after.full && !before.full) celebrate("Bingo", "bingo", "Cartilla llena. Eres la reina de la pista.");
+      else if (after.lines > before.lines) celebrate("Línea", "line", "Grítalo en la pista y muéstrale la cartilla a las demás.");
+    }
+
+    function celebrate(big, cls, sub) {
+      $("toastBig").textContent = big;
+      $("toastBig").className = "toast-big " + cls;
+      $("toastSub").textContent = sub;
+      $("toast").classList.add("show");
+      const c = $("confetti"); c.innerHTML = "";
+      const colors = ["#f28cb0", "#86cdf2", "#f7d56a", "#a8cf98", "#fff8ee"];
+      for (let k = 0; k < 70; k++) {
+        const p = document.createElement("i");
+        p.style.left = Math.random() * 100 + "vw";
+        p.style.background = colors[k % colors.length];
+        p.style.animationDuration = 1.6 + Math.random() * 1.8 + "s";
+        p.style.animationDelay = Math.random() * .4 + "s";
+        c.appendChild(p);
+      }
+      setTimeout(() => (c.innerHTML = ""), 4000);
+    }
+
+    $("start").addEventListener("click", () => {
+      const n = $("name").value.trim();
+      if (!n) { $("name").focus(); return; }
+      const prev = load();
+      // Si vuelve con el mismo nombre, conserva lo que ya había tachado.
+      state = prev && prev.name.toLowerCase() === n.toLowerCase() ? prev : { name: n, done: Array(SIZE * SIZE).fill(false) };
+      state.name = n;
+      save(state); render();
+    });
+    $("name").addEventListener("keydown", (e) => { if (e.key === "Enter") $("start").click(); });
+    $("toastOk").addEventListener("click", () => $("toast").classList.remove("show"));
+    $("reset").addEventListener("click", () => {
+      if (state) $("name").value = state.name;
+      state = null; render();
+    });
+    $("share").addEventListener("click", async () => {
+      const url = location.href.split("#")[0];
+      try {
+        if (navigator.share) await navigator.share({ title: "Bingo disco", text: "Mi cartilla de misiones para hoy. Haz la tuya:", url });
+        else { await navigator.clipboard.writeText(url); $("share").textContent = "Link copiado"; setTimeout(() => ($("share").textContent = "Compartir link"), 1800); }
+      } catch (e) {}
+    });
+
+    render();
+  </script>
+</body>
+</html>
