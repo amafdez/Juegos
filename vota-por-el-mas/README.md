@@ -1,8 +1,8 @@
 # Vota por el más
 
-Juego de votación para celular. Una sala con código de 4 letras, cada persona entra desde su teléfono, aparece una pregunta hipotética ("¿Quién es la más probable de...?") con 2 o 4 nombres y todas votan. Algunas rondas son privadas (solo conteo) y otras públicas (se ve quién votó por quién). Las parejas y los grupos rotan solos.
+Juego de votación para celular. Una sala con código de 4 letras, cada persona entra desde su teléfono, aparece una pregunta hipotética ("¿Quién es la más probable de...?") con 2, 4 o 6 nombres y todas votan. Algunas rondas son privadas (solo conteo) y otras públicas (se ve quién votó por quién). Las parejas y los grupos rotan solos.
 
-Hecho con tu design system "Juego". Sin build, sin servidor propio: HTML + JS, Firebase Realtime Database para sincronizar y GitHub Pages para publicarlo, todo gratis.
+El diseño vive en `../shared/`, común a los tres juegos. Sin build, sin servidor propio: HTML + JS, Firebase Realtime Database para sincronizar y GitHub Pages para publicarlo, todo gratis.
 
 ## Cómo se juega
 
@@ -10,9 +10,9 @@ Hecho con tu design system "Juego". Sin build, sin servidor propio: HTML + JS, F
 2. Las demás entran con su nombre y el código (2 a 12 personas).
 3. El host elige rondas (5 a 30), candidatos por ronda (2, 4, 6 o mezcla al azar), tiempo por ronda (10, 15, 20, 30 segundos o sin tiempo; 15 por defecto) y categorías (Solo chicas, Fiesta, Primos).
 4. Cada ronda termina cuando votan todas o se acaba el tiempo, lo que pase primero. El host también puede tocar "Mostrar resultados" antes. Después toca "Siguiente".
-5. Si quieren parar antes, el host toca "Terminar partida" (dos toques para confirmar). El podio cuenta solo las rondas ya jugadas y las preguntas que no salieron quedan disponibles para otra partida.
+5. Si quieren parar antes, el host toca "Terminar partida" (dos toques para confirmar). El ranking final cuenta solo las rondas ya jugadas y las preguntas que no salieron quedan disponibles para otra partida.
 6. Cualquier jugadora puede tocar "Salir de la partida" (dos toques para confirmar). Las rondas que faltan se rearman con quienes quedan; si queda una sola persona, la partida termina. Puede volver con el mismo nombre y el código.
-7. Al final: podio de "más votado" con votos recibidos y rondas ganadas. "Jugar otra vez" vuelve a la sala con las mismas personas.
+7. Al final: ranking de "más votada", con votos recibidos y rondas ganadas. "Jugar otra vez" vuelve a la sala con las mismas personas.
 
 Las preguntas que ya salieron no se repiten en partidas siguientes. Cuando se agota una categoría, el historial de esa categoría se reinicia solo.
 
@@ -43,7 +43,7 @@ y abre `http://localhost:8000`. No funciona abriendo el archivo con doble clic (
 
 ### 4. Publicar en GitHub Pages
 
-1. Sube esta carpeta a tu repositorio (por ejemplo en `vota-por-el-mas/` dentro del sitio de juegos). Todas las rutas son relativas, así que funciona en cualquier subcarpeta.
+1. Sube el sitio completo a tu repositorio (este juego necesita la carpeta `shared/`). Todas las rutas son relativas, así que funciona en cualquier subcarpeta.
 2. En el repo: Settings, Pages, "Deploy from a branch", rama `main`, carpeta `/ (root)`. Guardar.
 3. En uno o dos minutos queda en `https://TU-USUARIO.github.io/TU-REPO/vota-por-el-mas/`. Ese es el link que compartes.
 
