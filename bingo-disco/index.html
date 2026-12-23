@@ -3,210 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1c0b16">
+  <meta name="theme-color" content="#3a0618">
   <title>Bingo disco</title>
   <meta property="og:title" content="Bingo disco">
   <meta property="og:description" content="Tu cartilla de misiones para la noche con las amigas.">
   <link rel="icon" href="data:,">
+  <link rel="preload" href="../shared/fonts/AstridGrotesk-Bold.otf" as="font" type="font/otf" crossorigin>
+  <style>@view-transition { navigation: auto; }</style>
+  <link rel="stylesheet" href="../shared/estilo.css?v=2">
   <style>
-    @font-face {
-      font-family: "Astrid Grotesk";
-      src: url("fonts/AstridGrotesk-Bold.otf") format("opentype");
-      font-weight: 100 900;
-      font-style: normal;
-      font-display: swap;
-    }
-    :root {
-      --night: #1c0b16;
-      --night-2: #2c1424;
-      --cell: #3a1c30;
-      --cream: #fff8ee;
-      --cream-2: #e6cbd8;
-      --ink: #4a2336;
-      --pink: #f28cb0;
-      --sky: #86cdf2;
-      --butter: #f7d56a;
-      --sage: #a8cf98;
-      --font: "Astrid Grotesk", "Helvetica Neue", Arial, sans-serif;
-    }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; }
-    body {
-      background: var(--night);
-      color: var(--cream);
-      font-family: var(--font);
-      -webkit-font-smoothing: antialiased;
-      -webkit-tap-highlight-color: transparent;
-      overflow-x: hidden;
-    }
-    /* Luces de pista: puntos que giran lento detrás de todo */
-    .lights {
-      position: fixed; inset: -50%;
-      background:
-        radial-gradient(circle at 20% 30%, rgba(242,140,176,.22) 0 2px, transparent 3px) 0 0/46px 46px,
-        radial-gradient(circle at 70% 60%, rgba(134,205,242,.20) 0 2px, transparent 3px) 0 0/58px 58px,
-        radial-gradient(circle at 40% 80%, rgba(247,213,106,.18) 0 1.5px, transparent 2.5px) 0 0/34px 34px;
-      animation: spin 90s linear infinite;
-      pointer-events: none; z-index: 0;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .app {
-      position: relative; z-index: 1;
-      max-width: 520px; margin: 0 auto;
-      padding: max(20px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
-      display: grid; gap: 20px;
-    }
-    /* Bola disco hecha con CSS */
-    .ball {
-      width: 64px; height: 64px; border-radius: 50%; justify-self: center;
-      background:
-        linear-gradient(90deg, rgba(28,11,22,.55) 1px, transparent 1px) 0 0/8px 8px,
-        linear-gradient(0deg, rgba(28,11,22,.55) 1px, transparent 1px) 0 0/8px 8px,
-        radial-gradient(circle at 32% 28%, #fff 0 8%, var(--sky) 30%, var(--pink) 62%, #7a4a66 100%);
-      box-shadow: 0 0 28px rgba(242,140,176,.45), 0 0 60px rgba(134,205,242,.25);
-      animation: shimmer 4s linear infinite;
-      position: relative;
-    }
-    .ball::before { content: ""; position: absolute; left: 50%; top: -22px; width: 1px; height: 22px; background: var(--cream-2); }
-    @keyframes shimmer { to { background-position: 8px 0, 0 8px, 0 0; } }
-    header { display: grid; gap: 6px; text-align: center; }
-    .label { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--cream-2); margin: 0; }
-    h1 { margin: 0; font-size: 52px; line-height: .95; letter-spacing: -.03em; font-weight: 700; }
-    h1 span { color: var(--pink); }
-    .sub { margin: 0; font-size: 17px; line-height: 24px; color: var(--cream-2); }
+    body { background: var(--guinda); color: var(--hielo); }
+    .hero--bingo { color: var(--guinda); }
+    .hero--bingo .mirror { z-index: 0; }
+    .screen--join .hero { min-height: 52vh; justify-content: space-between; }
+    .join .input { color: var(--guinda); border-color: var(--hielo); }
 
-    /* Botones: píldora plana, sin borde, sin íconos */
-    .btn {
-      font: 700 18px/22px var(--font); min-height: 44px; padding: 0 20px;
-      border: 0; border-radius: 999px; color: var(--ink); cursor: pointer;
-    }
-    .btn--pink { background: var(--pink); }
-    .btn--sky { background: var(--sky); }
-    .btn--ghost { background: transparent; color: var(--cream-2); text-decoration: underline; text-underline-offset: 3px; padding: 0 8px; font-size: 15px; }
-    .btn:active { filter: brightness(.9); }
+    .status { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: calc(16px + env(safe-area-inset-top)) max(16px, calc(50% - 260px)) 14px; }
+    .status h1 { font-size: clamp(38px, 11.5vw, 60px); line-height: .92; letter-spacing: -.04em; overflow-wrap: anywhere; min-width: 0; }
+    .pill { font-size: 20px; line-height: 1.1; white-space: nowrap; padding-bottom: 4px; }
+    .pill.is-line, .pill.is-bingo { background: var(--labial); padding: 6px 10px; border-radius: var(--radius); }
 
-    /* Pantalla de nombre */
-    .join { display: grid; gap: 12px; }
-    .join input {
-      font: 700 22px/28px var(--font); color: var(--cream); background: var(--night-2);
-      border: 1.5px solid #7a4a66; border-radius: 14px; padding: 14px 16px; width: 100%;
-    }
-    .join input::placeholder { color: #a7869a; }
-    .join input:focus { outline: 2px solid var(--pink); outline-offset: 2px; border-color: transparent; }
-
-    /* Estado */
-    .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .status .who { font-size: 22px; }
-    .pill { font-size: 14px; padding: 6px 12px; border-radius: 999px; background: var(--night-2); color: var(--cream-2); white-space: nowrap; }
-    .pill.is-line { background: var(--sky); color: var(--ink); }
-    .pill.is-bingo { background: var(--butter); color: var(--ink); }
-
-    /* Cartilla */
-    .card { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    /* La cartilla es la bola disco: 16 espejos pegados. Pendiente en guinda, cumplida en plata. */
+    .card { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 0 max(3px, calc(50% - 260px)); perspective: 900px; }
     .cell {
-      font: 700 14px/17px var(--font); color: var(--cream);
-      background: var(--cell); border: 0; border-radius: 14px;
-      aspect-ratio: 1 / 1.08; padding: 8px 6px;
-      display: grid; place-items: center; text-align: center;
-      cursor: pointer; position: relative; overflow: hidden;
-      transition: transform .12s, background .2s;
-      hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere;
+      border: 0; border-radius: 2px; aspect-ratio: 1 / 1.16; padding: 4px; min-width: 0; cursor: pointer;
+      display: grid; place-items: center; text-align: center; color: var(--hielo); background: var(--guinda-2);
+      font-size: clamp(13px, 3.9vw, 19px); line-height: 1.12; letter-spacing: -.02em;
     }
-    .cell:active { transform: scale(.96); }
-    .cell.is-done { color: var(--ink); padding-top: 20px; }
-    .cell.is-done:nth-child(3n+1) { background: var(--pink); }
-    .cell.is-done:nth-child(3n+2) { background: var(--sky); }
-    .cell.is-done:nth-child(3n) { background: var(--butter); }
-    .cell.is-done .txt { text-decoration: line-through; text-decoration-thickness: 2px; }
-    .cell.is-done::after {
-      content: "Lista"; position: absolute; top: 6px; right: 8px;
-      font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .7;
-    }
-    .cell.is-win { box-shadow: 0 0 0 3px var(--cream) inset; }
-    .cell.pop { animation: pop .3s ease-out; }
-    @keyframes pop { 50% { transform: scale(1.08); } }
+    .cell.is-done { color: var(--guinda); background: linear-gradient(var(--a), #e9ebf0 0 34%, #c9cdd8 34% 68%, #b7bccb 68%); }
+    .cell:nth-child(3n+1) { --a: 125deg; }
+    .cell:nth-child(3n+2) { --a: 60deg; }
+    .cell:nth-child(3n) { --a: 200deg; }
+    .cell:nth-child(5n+2).is-done { background: linear-gradient(var(--a), #f6d3e2 0 34%, #dcc9d6 34% 68%, #c3c4d1 68%); }
+    .cell.is-win { box-shadow: inset 0 0 0 4px var(--chicle); }
+    .cell.pop { animation: turn .45s var(--out); }
+    .cell.shine { animation: shine .5s ease-out calc(var(--k) * 110ms) backwards; }
+    @keyframes turn { from { transform: rotateY(-180deg); } }
+    @keyframes shine { 0% { box-shadow: none; } 40% { background: #fff; transform: scale(1.06); } }
 
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-    .hint { font-size: 14px; line-height: 20px; color: var(--cream-2); text-align: center; margin: 0; }
+    .hint { padding: 14px var(--gut) 0; font-size: 15px; color: #dcc3cd; }
+    .rank { padding: 32px var(--gut) 0; display: grid; gap: 10px; }
+    .rank h2 { font-size: 32px; line-height: 1; letter-spacing: -.03em; }
+    .rank ol { list-style: none; }
+    .rank li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 12px 0; border-top: 2px solid var(--guinda-2); font-size: 22px; line-height: 1.15; overflow-wrap: anywhere; }
+    .rank li .pos, .rank li .score { font-size: 16px; }
+    .rank li .score { white-space: nowrap; }
+    .rank li.is-me { color: var(--chicle); }
+    .rank li.is-first { background: var(--labial); color: var(--hielo); border-top: 0; margin: 0 -12px; padding: 14px 12px; border-radius: var(--radius); font-size: 28px; }
+    .actions { padding: 28px var(--gut) calc(28px + env(safe-area-inset-bottom)); display: grid; gap: 6px; justify-items: center; }
 
-    /* Aviso de bingo */
-    .toast {
-      position: fixed; inset: 0; z-index: 5; display: none; place-items: center;
-      background: rgba(28,11,22,.82); padding: 24px;
-    }
-    .toast.show { display: grid; animation: fade .25s ease-out; }
-    @keyframes fade { from { opacity: 0; } }
-    .toast-box { text-align: center; display: grid; gap: 14px; justify-items: center; }
-    .toast-big { font-size: 84px; line-height: .9; letter-spacing: -.03em; margin: 0; }
-    .toast-big.line { color: var(--sky); }
-    .toast-big.bingo { color: var(--butter); }
-    .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
-    .confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
-    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
-
-    /* Ranking */
-    .rank { display: grid; gap: 8px; }
-    .rank h2 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
-    .rank ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-    .rank li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; background: var(--night-2); border-radius: 14px; padding: 10px 14px; font-size: 18px; }
-    .rank li .pos { color: var(--cream-2); font-size: 16px; }
-    .rank li .score { font-size: 14px; color: var(--cream-2); white-space: nowrap; }
-    .rank li.is-me { background: var(--cell); box-shadow: 0 0 0 2px var(--pink) inset; }
-    .rank li.is-first { background: var(--butter); color: var(--ink); }
-    .rank li.is-first .pos, .rank li.is-first .score { color: var(--ink); }
-    .rank .empty { font-size: 15px; color: var(--cream-2); margin: 0; }
-    .err { font-size: 15px; line-height: 20px; color: var(--pink); margin: 0; }
-
-    [hidden] { display: none !important; }
-    @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .confetti { display: none; } }
+    /* Aviso de línea o bingo: los espejos cubren la pantalla */
+    .toast { position: fixed; inset: 0; z-index: 5; display: grid; grid-template-rows: 1fr auto; color: var(--guinda); background: var(--plata); animation: cover .25s ease-out; }
+    @keyframes cover { from { opacity: 0; } }
+    .toast > :not(.mirror) { position: relative; z-index: 1; }
+    .toast-main { padding: 40px max(20px, calc(50% - 260px)) 16px; display: grid; align-content: center; justify-items: start; gap: 26px; }
+    .toast-big { font-size: clamp(110px, 37vw, 260px); line-height: .8; letter-spacing: -.055em; margin-left: -.03em; }
+    .toast-sub { font-size: 24px; line-height: 1.15; max-width: 17ch; background: var(--hielo); padding: 12px 14px; border-radius: var(--radius); }
+    .toast .btn { width: auto; margin: 0 max(20px, calc(50% - 260px)) calc(24px + env(safe-area-inset-bottom)); }
   </style>
 </head>
 <body>
-  <div class="lights" aria-hidden="true"></div>
-  <div class="app">
-    <div class="ball" aria-hidden="true"></div>
-    <header>
-      <p class="label">Noche de amigas</p>
-      <h1>Bingo <span>disco</span></h1>
+  <!-- Paso 1: nombre -->
+  <main class="screen screen--join" id="join">
+    <header class="hero hero--bingo">
+      <span class="mirror waves" aria-hidden="true"></span>
+      <a class="link" href="../">Todos los juegos</a>
+      <h1 class="giant">Bingo<br>disco</h1>
     </header>
-
-    <!-- Paso 1: nombre -->
-    <section class="join" id="join">
-      <p class="sub">Escribe tu nombre y te toca una cartilla propia. Cada una tiene las misiones en otro orden.</p>
-      <input id="name" type="text" autocomplete="given-name" maxlength="20" placeholder="Tu nombre" aria-label="Tu nombre">
-      <p class="err" id="joinErr" hidden></p>
-      <button class="btn btn--pink" id="start">Dame mi cartilla</button>
-    </section>
-
-    <!-- Paso 2: cartilla -->
-    <section id="game" hidden style="display:grid;gap:16px">
-      <div class="status">
-        <div class="who" id="who"></div>
-        <div class="pill" id="pill">0 de 16</div>
-      </div>
-      <div class="card" id="card" role="grid" aria-label="Cartilla de bingo"></div>
-      <p class="hint">Toca una misión cuando la cumplas. Línea: 4 seguidas en fila, columna o diagonal. Bingo: cartilla llena.</p>
-      <section class="rank" aria-live="polite">
-        <h2>Ranking de la noche</h2>
-        <ol id="rankList"></ol>
-        <p class="empty" id="rankInfo">Conectando…</p>
-      </section>
-      <div class="actions">
-        <button class="btn btn--sky" id="share">Compartir link</button>
-        <button class="btn btn--ghost" id="reset">Cambiar de nombre</button>
-      </div>
-    </section>
-  </div>
-
-  <div class="toast" id="toast" role="dialog" aria-live="assertive">
-    <div class="toast-box">
-      <p class="toast-big" id="toastBig">Línea</p>
-      <p class="sub" id="toastSub">Grítalo en la pista.</p>
-      <button class="btn btn--pink" id="toastOk">Seguir bailando</button>
+    <div class="block join on-dark">
+      <p>Escribe tu nombre y te toca una cartilla propia. Cada una tiene las misiones en otro orden.</p>
+      <input class="input" id="name" type="text" autocomplete="given-name" maxlength="20" placeholder="Tu nombre" aria-label="Tu nombre">
+      <p class="error" id="joinErr" role="alert" hidden></p>
+      <button class="btn btn--main" id="start" type="button">Dame mi cartilla</button>
     </div>
-  </div>
-  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  </main>
 
+  <!-- Paso 2: cartilla -->
+  <main id="game" hidden>
+    <div class="status">
+      <h1 id="who"></h1>
+      <p class="pill" id="pill" role="status">0 de 16</p>
+    </div>
+    <div class="card" id="card" role="group" aria-label="Cartilla de bingo"></div>
+    <p class="hint">Toca una misión cuando la cumplas. Línea: 4 seguidas en fila, columna o diagonal. Bingo: cartilla llena.</p>
+    <section class="rank" aria-live="polite">
+      <h2>Ranking de la noche</h2>
+      <ol id="rankList"></ol>
+      <p class="small" id="rankInfo">Conectando</p>
+    </section>
+    <div class="actions">
+      <button class="btn btn--line" id="share" type="button">Compartir link</button>
+      <button class="btn btn--text" id="reset" type="button">Cambiar de nombre</button>
+      <a class="link small" href="../">Todos los juegos</a>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="dialog" aria-modal="true" aria-labelledby="toastBig" hidden>
+    <span class="mirror waves" id="toastMirror" aria-hidden="true"></span>
+    <div class="toast-main">
+      <p class="toast-big" id="toastBig">Línea</p>
+      <p class="toast-sub" id="toastSub">Grítalo en la pista.</p>
+    </div>
+    <button class="btn btn--main" id="toastOk" type="button">Seguir bailando</button>
+  </div>
+
+  <script src="../shared/espejo.js?v=2"></script>
   <script>
     // Misiones que salen en todas las cartillas (en distinto lugar).
     const ALWAYS = ["No pelear"];
@@ -338,11 +239,11 @@
         const nm = document.createElement("span"); nm.textContent = r.name;
         const sc = document.createElement("span"); sc.className = "score";
         const m = r.count === 1 ? "1 misión" : r.count + " misiones";
-        sc.textContent = r.full ? "Bingo" : r.lines ? (r.lines === 1 ? "1 línea" : r.lines + " líneas") + " · " + m : m;
+        sc.textContent = r.full ? "Bingo" : r.lines ? (r.lines === 1 ? "1 línea" : r.lines + " líneas") + ", " + m : m;
         li.append(pos, nm, sc); list.appendChild(li);
       });
       $("rankInfo").hidden = rows.length > 0 && !offline;
-      $("rankInfo").textContent = offline ? OFFLINE_MSG : !db ? "Conectando…" : "Todavía nadie en el ranking.";
+      $("rankInfo").textContent = offline ? OFFLINE_MSG : !db ? "Conectando" : "Todavía nadie en el ranking.";
     }
 
     function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } }
@@ -351,62 +252,77 @@
     let state = load();
     const $ = (id) => document.getElementById(id);
 
-    function render(popIndex) {
+    const winLinesOf = (done) => LINES.filter((l) => l.every((i) => done[i]));
+    const isFull = (done) => done.every(Boolean);
+
+    // Las 16 casillas se crean una vez y después solo cambian de estado, para no repetir animaciones.
+    function render() {
       $("join").hidden = !!state;
       $("game").hidden = !state;
-      if (!state) { $("name").focus(); return; }
-      const missions = cardFor(state.name);
+      if (!state) { espejo(document.querySelector("#join .mirror"), 58); return; }
+      const card = $("card");
+      if (card.dataset.name !== state.name) {
+        card.dataset.name = state.name;
+        card.replaceChildren(...cardFor(state.name).map((m, i) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "cell"; b.textContent = m;
+          b.addEventListener("click", () => toggle(i));
+          return b;
+        }));
+      }
       $("who").textContent = state.name;
       const done = state.done;
-      const winLines = LINES.filter((l) => l.every((i) => done[i]));
-      const winCells = new Set(winLines.flat());
-      const count = done.filter(Boolean).length;
-      const card = $("card");
-      card.innerHTML = "";
-      missions.forEach((m, i) => {
-        const b = document.createElement("button");
-        b.className = "cell" + (done[i] ? " is-done" : "") + (winCells.has(i) ? " is-win" : "") + (i === popIndex ? " pop" : "");
-        b.setAttribute("aria-pressed", done[i] ? "true" : "false");
-        const t = document.createElement("span"); t.className = "txt"; t.textContent = m;
-        b.appendChild(t);
-        b.addEventListener("click", () => toggle(i));
-        card.appendChild(b);
+      const lines = winLinesOf(done);
+      const winCells = new Set(lines.flat());
+      [...card.children].forEach((b, i) => {
+        b.classList.toggle("is-done", !!done[i]);
+        b.classList.toggle("is-win", winCells.has(i));
+        b.setAttribute("aria-pressed", String(!!done[i]));
       });
+      const count = done.filter(Boolean).length;
       const pill = $("pill");
-      pill.className = "pill";
-      if (count === SIZE * SIZE) { pill.textContent = "Bingo"; pill.classList.add("is-bingo"); }
-      else if (winLines.length) { pill.textContent = winLines.length === 1 ? "1 línea" : winLines.length + " líneas"; pill.classList.add("is-line"); }
-      else { pill.textContent = count + " de " + SIZE * SIZE; }
-      return { lines: winLines.length, full: count === SIZE * SIZE };
+      pill.className = "pill" + (isFull(done) ? " is-bingo" : lines.length ? " is-line" : "");
+      pill.textContent = isFull(done) ? "Bingo" : lines.length ? (lines.length === 1 ? "1 línea" : lines.length + " líneas") : count + " de " + SIZE * SIZE;
     }
 
+    // Repite una animación en una casilla y la limpia al terminar.
+    function play(i, cls, k = 0) {
+      const b = $("card").children[i];
+      b.classList.remove("pop", "shine"); void b.offsetWidth;
+      b.style.setProperty("--k", k);
+      b.classList.add(cls);
+      b.addEventListener("animationend", () => b.classList.remove(cls), { once: true });
+    }
+
+    let toastTimer = null, lastCell = 0;
     function toggle(i) {
-      const before = { lines: LINES.filter((l) => l.every((k) => state.done[k])).length, full: state.done.every(Boolean) };
+      const before = winLinesOf(state.done);
+      const wasFull = isFull(state.done);
+      lastCell = i;
       state.done[i] = !state.done[i];
       save(state);
       publish();
-      const after = render(state.done[i] ? i : -1);
-      if (navigator.vibrate && state.done[i]) navigator.vibrate(15);
-      if (after.full && !before.full) celebrate("Bingo", "bingo", "Cartilla llena. Eres la reina de la pista.");
-      else if (after.lines > before.lines) celebrate("Línea", "line", "Grítalo en la pista y muéstrale la cartilla a las demás.");
+      render();
+      if (!state.done[i]) { clearTimeout(toastTimer); return; }
+      if (navigator.vibrate) navigator.vibrate(15);
+      const fresh = winLinesOf(state.done).filter((l) => !before.some((o) => o.join() === l.join()));
+      const full = isFull(state.done) && !wasFull;
+      if (!full && !fresh.length) return play(i, "pop");
+      // Primero brillan los espejos ganadores, uno tras otro, y después llega el aviso.
+      (full ? [state.done.map((_, k) => k)] : fresh).forEach((l) => l.forEach((c, k) => play(c, "shine", full ? k / 3 : k)));
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => full
+        ? celebrate("Bingo", "Cartilla llena. Eres la reina de la pista.")
+        : celebrate("Línea", "Grítalo en la pista y muéstrale la cartilla a las demás."), 850);
     }
 
-    function celebrate(big, cls, sub) {
+    function celebrate(big, sub) {
       $("toastBig").textContent = big;
-      $("toastBig").className = "toast-big " + cls;
       $("toastSub").textContent = sub;
-      $("toast").classList.add("show");
-      const c = $("confetti"); c.innerHTML = "";
-      const colors = ["#f28cb0", "#86cdf2", "#f7d56a", "#a8cf98", "#fff8ee"];
-      for (let k = 0; k < 70; k++) {
-        const p = document.createElement("i");
-        p.style.left = Math.random() * 100 + "vw";
-        p.style.background = colors[k % colors.length];
-        p.style.animationDuration = 1.6 + Math.random() * 1.8 + "s";
-        p.style.animationDelay = Math.random() * .4 + "s";
-        c.appendChild(p);
-      }
-      setTimeout(() => (c.innerHTML = ""), 4000);
+      $("toast").hidden = false;
+      $("game").inert = true;
+      espejo($("toastMirror"), 72);
+      $("toastOk").focus({ preventScroll: true });
     }
 
     $("start").addEventListener("click", () => {
@@ -425,10 +341,11 @@
       save(state); render(); publish(); renderRank();
     });
     $("name").addEventListener("keydown", (e) => { if (e.key === "Enter") $("start").click(); });
-    $("toastOk").addEventListener("click", () => $("toast").classList.remove("show"));
+    $("toastOk").addEventListener("click", () => { $("toast").hidden = true; $("game").inert = false; $("card").children[lastCell].focus({ preventScroll: true }); });
     $("reset").addEventListener("click", () => {
+      clearTimeout(toastTimer);
       if (state) { $("name").value = state.name; unpublish(state.name); }
-      state = null; render();
+      state = null; render(); $("name").focus();
     });
     $("share").addEventListener("click", async () => {
       const url = location.href.split("#")[0];
@@ -437,6 +354,9 @@
         else { await navigator.clipboard.writeText(url); $("share").textContent = "Link copiado"; setTimeout(() => ($("share").textContent = "Compartir link"), 1800); }
       } catch (e) {}
     });
+
+    let ancho = innerWidth;
+    addEventListener("resize", () => { if (innerWidth !== ancho) { ancho = innerWidth; if (!state) render(); if (!$("toast").hidden) espejo($("toastMirror"), 72); } });
 
     render();
     connect();

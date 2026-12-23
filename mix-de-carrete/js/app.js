@@ -1,8 +1,9 @@
-import { createStore } from "./store.js";
-import { MAX_PLAYERS, MIN_PLAYERS, toArr, makeCode, normalizeCode, cleanName } from "./logic.js";
-import { GAMES, ESPECIALES, gameById } from "./cards.js";
-import { DEFAULT_SETTINGS, nextCard, rerollCard, chooseTruthOrDare, startEspalda, revealVote, tallyVotes } from "./engine.js";
-import { CATEGORIES } from "./questions.js";
+import { createStore } from "./store.js?v=2";
+import { h, morphKids, ringed, sizeFor, nameSize, withTimeout } from "../../shared/ui.js?v=2";
+import { MAX_PLAYERS, MIN_PLAYERS, toArr, makeCode, normalizeCode, cleanName } from "./logic.js?v=2";
+import { GAMES, ESPECIALES, gameById } from "./cards.js?v=2";
+import { DEFAULT_SETTINGS, nextCard, rerollCard, chooseTruthOrDare, startEspalda, revealVote, tallyVotes } from "./engine.js?v=2";
+import { CATEGORIES } from "./questions.js?v=2";
 
 const root = document.getElementById("app");
 const SESSION_KEY = "mix-session";
@@ -19,23 +20,11 @@ let draftCode = "";
 let rulesOpen = false;
 let homeOpen = false;
 let revealing = false;
+let lastPass = 0; // cuándo se pasó la última carta, para que un doble toque no salte dos
+let slow = false; // la sala no ha respondido en 8 segundos
+let slowTimer = null;
 
 // ---------- utilidades ----------
-
-function h(tag, props = {}, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (v == null || v === false) continue;
-    if (k === "class") el.className = v;
-    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v === true ? "" : v);
-  }
-  for (const kid of kids.flat()) {
-    if (kid == null || kid === false) continue;
-    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-  }
-  return el;
-}
 
 const uid = () => "p" + Math.random().toString(36).slice(2, 10);
 const sessionBox = () => (store && store.mode === "demo" ? sessionStorage : localStorage);
@@ -128,21 +117,22 @@ function enter(s) {
 function watchRoom(code) {
   if (unwatch) unwatch();
   let first = true;
-  const timer = setTimeout(() => {
-    if (first && session) {
-      homeMsg = "No pude conectar con la sala. Revisa tu internet.";
-      leave(false);
-    }
+  slow = false;
+  clearTimeout(slowTimer);
+  slowTimer = setTimeout(() => {
+    slow = true;
+    if (session) render();
   }, 8000);
   unwatch = store.watch(`rooms/${code}`, (val, err) => {
-    clearTimeout(timer);
+    clearTimeout(slowTimer);
+    if (!session) return;
     if (err) {
       homeMsg = "No tengo permiso para leer la sala. Revisa las reglas de Firebase.";
       leave(false);
       return;
     }
+    slow = false;
     room = val;
-    if (!session) return;
     if (!val) {
       homeMsg = first ? "Esa sala ya no existe." : "La sala se cerró.";
       leave(false);
@@ -171,16 +161,14 @@ async function leave(removeSelf) {
   const s = session;
   if (unwatch) unwatch();
   unwatch = null;
+  clearTimeout(slowTimer);
   session = null;
   room = null;
   saveSession(null);
   lastKey = "";
   if (s && removeSelf) {
-    try {
-      await store.remove(`rooms/${s.code}/players/${s.pid}`);
-    } catch {
-      /* da igual */
-    }
+    // Sin esperar: sin conexión no respondería y la pantalla quedaría pegada.
+    Promise.resolve(store.remove(`rooms/${s.code}/players/${s.pid}`)).catch(() => {});
   }
   render();
 }
@@ -246,6 +234,12 @@ function advance() {
   return store.update(upd);
 }
 
+function passCard() {
+  if (Date.now() - lastPass < 600) return;
+  lastPass = Date.now();
+  return advance();
+}
+
 function reroll() {
   const c = currentCard();
   const card = rerollCard({ settings: settings(), card: c, names: namesMap(), lastId: lastJoined(), players: sortedPlayerIds(room), used: usedMap() });
@@ -281,105 +275,131 @@ function endGame() {
 
 // ---------- vistas ----------
 
-const btn = (text, cls, onClick, extra = {}) => h("button", { class: `jg-btn ${cls}`, type: "button", onclick: onClick, ...extra }, text);
+const btn = (text, cls, onClick, extra = {}) => h("button", { class: `btn ${cls}`, type: "button", onclick: onClick, ...extra }, text);
 const chip = (label, pressed, onClick) =>
-  h("button", { class: "vm-chip", type: "button", "aria-pressed": String(Boolean(pressed)), onclick: onClick }, label);
+  h("button", { class: "chip", type: "button", "aria-pressed": String(Boolean(pressed)), onclick: onClick }, label);
 const demoBanner = () =>
-  store.mode === "demo" ? h("p", { class: "vm-demo" }, "Modo demo: sin Firebase solo funciona entre pestañas de este navegador.") : null;
+  store.mode === "demo" ? h("p", { class: "demo" }, "Modo demo: sin Firebase solo funciona entre pestañas de este navegador.") : null;
+const setting = (label, chips, help) => h("div", { class: "field" }, h("span", {}, label), h("div", { class: "chips" }, chips), help ? h("p", { class: "small dim" }, help) : null);
 const consumeMsg = () => {
   const m = homeMsg;
   homeMsg = "";
-  return m ? h("p", { class: "vm-error", role: "alert" }, m) : null;
+  return m ? h("p", { class: "error", role: "alert" }, m) : null;
 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function homeView() {
-  const name = h("input", { class: "vm-input", id: "name", placeholder: "Tu nombre", maxlength: "14", autocomplete: "off", value: draftName, "aria-label": "Tu nombre" });
-  const code = h("input", { class: "vm-input vm-input--code", id: "code", placeholder: "CÓDIGO", maxlength: "4", autocomplete: "off", autocapitalize: "characters", value: draftCode, "aria-label": "Código de la sala" });
+  const name = h("input", { class: "input", id: "name", placeholder: "Tu nombre", maxlength: "14", autocomplete: "off", value: draftName, "aria-label": "Tu nombre" });
+  const code = h("input", { class: "input input--code", id: "code", placeholder: "LOBO", maxlength: "4", autocomplete: "off", autocapitalize: "characters", value: draftCode, "aria-label": "Código de la sala" });
   name.addEventListener("input", () => (draftName = name.value));
   code.addEventListener("input", () => {
     code.value = normalizeCode(code.value);
     draftCode = code.value;
   });
-  const err = h("p", { class: "vm-error", role: "alert" });
+  const err = h("p", { class: "error", role: "alert" });
   const fail = (m) => {
     err.textContent = m;
   };
-  const run = async (fn) => {
+  const run = async (button, label, fn) => {
     if (busy) return;
     busy = true;
     fail("");
+    const before = button.textContent;
+    button.textContent = label;
+    button.disabled = true;
+    // Si se demora, solo se avisa: reactivar el botón permitiría entrar dos veces cuando vuelva la señal.
+    const notice = setTimeout(() => fail("La conexión está lenta. Si no avanza, recarga la página."), 10000);
     try {
       await fn();
+      fail("");
     } catch (e) {
       if (!(e instanceof UserError)) console.error(e);
-      fail(e instanceof UserError ? e.message : "No pude conectar. Revisa tu internet o firebase-config.js.");
+      fail(e instanceof UserError ? e.message : "No pude conectar. Revisa tu internet e intenta de nuevo.");
     } finally {
+      clearTimeout(notice);
       busy = false;
+      button.textContent = before;
+      button.disabled = false;
     }
   };
   const getName = () => {
     const n = cleanName(name.value);
-    if (!n) fail("Escribe tu nombre primero.");
+    if (!n) {
+      fail("Escribe tu nombre primero.");
+      name.focus();
+    }
     return n;
   };
   const doCreate = () => {
     const n = getName();
-    if (n) run(() => createRoom(n));
+    if (n) run(create, "Creando sala", () => createRoom(n));
   };
   const doJoin = () => {
     const n = getName();
     if (!n) return;
     const c = normalizeCode(code.value);
     if (c.length !== 4) return fail("El código tiene 4 letras.");
-    run(() => joinRoom(c, n));
+    run(join, "Entrando", () => joinRoom(c, n));
   };
+  const create = btn("Crear sala", "btn--main", doCreate);
+  const join = btn("Entrar", "btn--line", doJoin);
   code.addEventListener("keydown", (e) => e.key === "Enter" && doJoin());
   name.addEventListener("keydown", (e) => e.key === "Enter" && (normalizeCode(code.value).length === 4 ? doJoin() : doCreate()));
-  const initial = consumeMsg();
-  if (initial) err.textContent = initial.textContent;
+
+  if (homeMsg) fail(homeMsg);
+  homeMsg = "";
 
   return [
     h(
-      "div",
-      { class: "jg-stack" },
-      h("a", { class: "caption", href: "../", style: "color:var(--ink-2)" }, "Todos los juegos"),
-      h("h1", { class: "display", style: "margin:0" }, "Mix de carrete"),
-      h("p", { class: "body" }, "Un mix de juegos para tomar. Van apareciendo al azar: nunca nunca, vota por el más, verdad o reto, espalda contra espalda, canciones y más.")
+      "header",
+      { class: "hero hero--mix" },
+      h("a", { class: "link", href: "../" }, "Todos los juegos"),
+      h("h1", { class: "giant" }, "Mix de", h("br"), "carrete"),
+      h("p", { class: "about" }, "Cartas para tomar que salen al azar: nunca nunca, verdad o reto, canciones y más.")
     ),
-    demoBanner(),
     h(
       "div",
-      { class: "jg-stack" },
-      h("label", { class: "vm-field" }, h("span", { class: "label" }, "Tu nombre"), name),
-      btn("Crear sala", "jg-btn--pink", doCreate),
-      h("p", { class: "caption", style: "color:var(--ink-2)" }, "O entra a una sala con su código."),
-      h("label", { class: "vm-field" }, h("span", { class: "label" }, "Código"), code),
-      btn("Entrar", "jg-btn--sky", doJoin),
-      err
+      { class: "block" },
+      h("label", { class: "field" }, "Tu nombre", name),
+      err,
+      create,
+      demoBanner()
     ),
-    h("p", { class: "caption", style: "color:var(--ink-2)" }, "Solo para mayores de 18. Tomen a su ritmo: pasar siempre vale.")
+    h(
+      "div",
+      { class: "block" },
+      h("label", { class: "field", for: "code" }, "¿Ya hay una sala? Entra con su código"),
+      h("div", { class: "join-row" }, code, join),
+      h("p", { class: "small dim" }, "Solo para mayores de 18. Tomen a su ritmo: pasar siempre vale.")
+    ),
   ];
+}
+
+// Pantalla de espera. Siempre tiene salida: si la sala no responde, avisa y deja reintentar o volver.
+function waitView() {
+  return h(
+    "div",
+    { class: "waiting" },
+    h("p", { class: "t3" }, slow ? "La sala no responde" : "Entrando a la sala"),
+    slow ? h("p", {}, "Revisa tu internet. Si vuelve la señal, sigues donde estabas.") : null,
+    slow ? btn("Reintentar", "btn--main", () => location.reload()) : null,
+    slow ? btn("Volver al inicio", "btn--line", () => leave(false)) : null
+  );
 }
 
 function playerRows() {
   return h(
     "div",
-    { class: "vm-list" },
+    { class: "people" },
     sortedPlayerIds(room).map((id) => {
-      const tags = [id === room.hostId ? "Host" : null, id === session.pid ? "Tú" : null].filter(Boolean).join(" · ");
-      return h("div", { class: "vm-row" }, h("span", {}, nameOf(id)), tags ? h("span", { class: "vm-tag" }, tags) : null);
+      const tag = [id === session.pid ? "tú" : null, id === room.hostId ? "host" : null].filter(Boolean).join(", ");
+      return h("span", { class: "person" }, nameOf(id), tag ? h("small", {}, tag) : null);
     })
   );
 }
 
 function rulesList() {
-  return h(
-    "details",
-    { class: "mx-details" },
-    h("summary", {}, "Reglas de cada juego"),
-    h("dl", {}, GAMES.flatMap((g) => [h("dt", {}, g.name), h("dd", {}, g.rules)]))
-  );
+  return h("details", {}, h("summary", {}, "Reglas de cada juego"), h("dl", { class: "rules" }, GAMES.map((g) => h("div", {}, h("dt", {}, g.name), h("dd", {}, g.rules)))));
 }
 
 function lobbyView() {
@@ -389,49 +409,46 @@ function lobbyView() {
   const panel = host
     ? h(
         "div",
-        { class: "jg-card vm-settings" },
-        h(
-          "div",
-          { class: "vm-field" },
-          h("span", { class: "label" }, "Quién pasa las cartas"),
-          h("div", { class: "vm-chips" }, chip("Yo (host)", s.control === "host", () => setSetting("control", "host")), chip("Al azar entre celulares", s.control === "turnos", () => setSetting("control", "turnos"))),
-          h("p", { class: "caption", style: "color:var(--ink-2)" }, s.control === "turnos" ? "Cada carta cae en el celular de alguien distinto. Esa persona la pasa." : "Solo tú pasas las cartas. Todos las ven en su celular.")
+        { class: "block settings" },
+        setting(
+          "Quién pasa las cartas",
+          [chip("Yo", s.control === "host", () => setSetting("control", "host")), chip("Al azar entre celulares", s.control === "turnos", () => setSetting("control", "turnos"))],
+          s.control === "turnos" ? "Cada carta cae en el celular de alguien distinto. Esa persona la pasa." : "Solo tú pasas las cartas. Todos las ven en su celular."
         ),
-        h("div", { class: "vm-field" }, h("span", { class: "label" }, "Juegos"), h("div", { class: "vm-chips" }, GAMES.map((g) => chip(g.name, s.games.includes(g.id), () => toggleIn("games", g.id))))),
+        setting("Categorías", CATEGORIES.map((c) => chip(c.name, s.cats.includes(c.id), () => toggleIn("cats", c.id))), "Primos evita temas sexuales. Las otras no."),
         h(
-          "div",
-          { class: "vm-field" },
-          h("span", { class: "label" }, "Categorías"),
-          h("div", { class: "vm-chips" }, CATEGORIES.map((c) => chip(c.name, s.cats.includes(c.id), () => toggleIn("cats", c.id)))),
-          h("p", { class: "caption", style: "color:var(--ink-2)" }, "Primos evita temas sexuales. Las otras no.")
-        )
+          "details",
+          {},
+          h("summary", {}, `Juegos: ${s.games.length === GAMES.length ? "todos" : `${s.games.length} de ${GAMES.length}`}`),
+          h("div", { class: "chips" }, GAMES.map((g) => chip(g.name, s.games.includes(g.id), () => toggleIn("games", g.id))))
+        ),
+        rulesList()
       )
     : h(
         "div",
-        { class: "jg-card" },
-        h("p", { class: "answer" }, `Esperando a que ${nameOf(room.hostId)} empiece.`),
-        h("p", { class: "caption", style: "color:var(--ink-2)" }, `${s.control === "turnos" ? "Cartas al azar entre celulares" : "El host pasa las cartas"} · ${s.games.map((id) => gameById(id)?.name).filter(Boolean).join(", ")}`)
+        { class: "block settings" },
+        h("p", { class: "dim" }, `${s.control === "turnos" ? "Las cartas caen al azar entre celulares" : "El host pasa las cartas"}. ${s.games.map((id) => gameById(id)?.name).filter(Boolean).join(", ")}.`),
+        rulesList()
       );
 
   return [
     h(
       "div",
-      { class: "jg-stack", style: "justify-items:center;text-align:center" },
-      h("p", { class: "label", style: "color:var(--ink-2)" }, "Código de la sala"),
-      h("p", { class: "mega vm-code", "aria-label": `Código ${session.code.split("").join(" ")}` }, session.code),
-      h("p", { class: "caption", style: "color:var(--ink-2)" }, "Compartan este código para entrar.")
+      { class: "code code--mix" },
+      h("p", {}, "Código de la sala"),
+      h("p", { class: "vm-code", "aria-label": `Código ${session.code.split("").join(" ")}` }, session.code),
+      h("p", {}, "Compartan este código para entrar.")
     ),
-    demoBanner(),
-    h("div", { class: "jg-stack" }, h("span", { class: "label" }, `Jugadores · ${n} de ${MAX_PLAYERS}`), playerRows()),
+    h("div", { class: "block" }, h("p", {}, `Están ${n} de ${MAX_PLAYERS}`), playerRows(), demoBanner()),
     panel,
-    rulesList(),
-    consumeMsg(),
     h(
       "div",
-      { class: "jg-stack" },
-      host ? btn("Empezar", "jg-btn--pink", startGame, n >= MIN_PLAYERS && !busy ? {} : { disabled: "" }) : null,
-      host && n < MIN_PLAYERS ? h("p", { class: "caption", style: "color:var(--ink-2)" }, "Se necesitan al menos 2 personas.") : null,
-      host ? btn("Cerrar sala", "jg-btn--ghost", closeRoom) : btn("Salir", "jg-btn--ghost", () => leave(true))
+      { class: "dock" },
+      consumeMsg(),
+      host
+        ? btn(n < MIN_PLAYERS ? "Falta al menos una más" : busy ? "Empezando" : "Empezar", "btn--main", startGame, n >= MIN_PLAYERS && !busy ? {} : { disabled: "" })
+        : h("p", {}, `Esperando a que ${nameOf(room.hostId)} empiece.`),
+      host ? btn("Cerrar sala", "btn--text", closeRoom) : btn("Salir", "btn--text", () => leave(true))
     ),
   ];
 }
@@ -454,45 +471,50 @@ const houseIcon = () => {
   return svg;
 };
 
+// Texto principal de la carta, con el tamaño según su largo.
+const say = (text) => h("p", { class: `fresh-text ${sizeFor(text)}` }, text);
+const person = (id) => h("p", { class: `winner ${nameSize(nameOf(id))}` }, nameOf(id));
+const foot = (text) => h("p", { class: "foot" }, text);
+
 function voteBlock(c) {
-  const me = session.pid;
   const present = sortedPlayerIds(room);
-  const mine = votesNow()[me];
+  const mine = votesNow()[session.pid];
   const done = tallyVotes({ cand: c.cand, votes: votesNow(), voters: present }).voted;
   const cand = c.cand.filter((id) => room.players[id]);
   return [
-    h("p", { class: "question" }, c.text),
+    say(c.text),
     h(
       "div",
-      { class: "mx-vote", role: "group", "aria-label": "Elige una persona" },
-      cand.map((id) => h("button", { class: "jg-vote-opt" + (mine === id ? " is-selected" : ""), type: "button", "aria-pressed": String(mine === id), onclick: () => castVote(id) }, nameOf(id)))
+      { class: "names", role: "group", "aria-label": "Elige una persona" },
+      cand.map((id) => h("button", { class: "vote", type: "button", "aria-pressed": String(mine === id), onclick: () => castVote(id) }, nameOf(id)))
     ),
-    h("p", { class: "caption", "aria-live": "polite" }, `${done} de ${present.length} votaron · ${mine ? "Puedes cambiar tu voto" : "Toca un nombre para votar"}`),
+    h("p", { class: "foot", "aria-live": "polite" }, `${done} de ${present.length} votaron. ${mine ? "Puedes cambiar tu voto." : "Toca un nombre."}`),
   ];
 }
 
 function resultBlock(c) {
   const r = c.result;
-  const cand = c.cand.filter((id) => room.players[id]);
-  const rows = [...cand].sort((a, b) => (r.counts[b] || 0) - (r.counts[a] || 0));
-  const total = Object.values(r.counts).reduce((a, b) => a + b, 0) || 1;
-  const winners = (r.winners || []).map(nameOf).join(" y ");
+  const wins = r.winners || [];
+  const rows = c.cand.filter((id) => room.players[id]).sort((a, b) => (r.counts[b] || 0) - (r.counts[a] || 0));
+  const max = Math.max(1, ...Object.values(r.counts));
+  const longest = wins.map(nameOf).sort((a, b) => b.length - a.length)[0] || "";
+  const size = wins.length > 2 ? "n4" : wins.length > 1 && nameSize(longest) !== "n4" ? "n3" : nameSize(longest);
   return [
-    h("p", { class: "question" }, c.text),
-    r.winners && r.winners.length
-      ? h("p", { class: "display mx-target" }, `${winners} ${r.winners.length > 1 ? "toman" : "toma"} ${r.sips} ${r.sips === 1 ? "trago" : "tragos"}`)
-      : h("p", { class: "answer" }, "Nadie votó. Nadie toma."),
+    h("p", { class: "small" }, c.text),
+    wins.length
+      ? h("div", { class: "winners" }, wins.map((id, i) => h("p", { class: `winner ${size}` }, ringed(nameOf(id), { draws: true, wait: `${0.4 + i * 0.25}s` }))))
+      : h("p", { class: "t2" }, "Nadie votó. Nadie toma."),
+    wins.length ? h("p", { class: "t4" }, `${wins.length > 1 ? "Toman" : "Toma"} ${plural(r.sips, "trago", "tragos")}${wins.length > 1 ? " cada una" : ""}`) : null,
     h(
       "div",
-      { class: "jg-results mx-results" },
+      { class: "bars" },
       rows.map((id) =>
         h(
           "div",
-          { class: "jg-result" + ((r.winners || []).includes(id) ? " is-winner" : ""), style: `--share:${Math.round(((r.counts[id] || 0) / total) * 100)}` },
-          h("span", { class: "bar" }),
-          h("span", { class: "name" }, nameOf(id)),
-          h("span"),
-          h("span", { class: "count" }, String(r.counts[id] || 0))
+          { class: "bar-row" + (wins.includes(id) ? " win" : "") },
+          h("span", {}, nameOf(id)),
+          h("span", {}, String(r.counts[id] || 0)),
+          h("i", { vars: { "--s": (r.counts[id] || 0) / max } })
         )
       )
     ),
@@ -502,7 +524,7 @@ function resultBlock(c) {
 function cardView() {
   const c = currentCard();
   const esp = ESPECIALES.find((e) => e.id === c.type);
-  const g = esp || gameById(c.type);
+  const g = esp || gameById(c.type) || { name: "Carta", rules: "" };
   const s = settings();
   const me = session.pid;
   const controls = c.controller === me;
@@ -512,148 +534,161 @@ function cardView() {
     "div",
     { class: "mx-head" },
     h("button", { class: "mx-help", type: "button", "aria-pressed": String(homeOpen), "aria-label": "Inicio", onclick: () => { homeOpen = !homeOpen; render(); } }, houseIcon()),
-    h("p", { class: "label mx-title" }, g.name),
-    h("button", { class: "mx-help", type: "button", "aria-pressed": String(rulesOpen), "aria-label": "Reglas del juego", onclick: () => { rulesOpen = !rulesOpen; render(); } }, "?")
+    h("p", { class: "mx-title" }, g.name),
+    h("button", { class: "mx-help", type: "button", "aria-pressed": String(rulesOpen), "aria-label": "Reglas del juego", onclick: () => { rulesOpen = !rulesOpen; render(); } }, h("span", {}, "?"))
   );
 
-  const body = [];
+  let body;
+  let cls = "";
   let cardClick = null;
-  if (c.type === "verdad") {
-    body.push(h("p", { class: "label" }, "Le toca a"), h("p", { class: "display mx-target" }, nameOf(c.target)));
-    if (c.stage === "pick") {
-      if (controls) body.push(h("div", { class: "mx-choices" }, btn("Verdad", "jg-btn--pink", () => choose("verdad")), btn("Reto", "jg-btn--sky", () => choose("reto"))));
-      else body.push(h("p", { class: "caption" }, `${nameOf(c.controller)} elige verdad o reto.`));
-    } else {
-      body.push(h("p", { class: "label" }, c.choice === "reto" ? "Reto" : "Verdad"), h("p", { class: "question" }, c.text), h("p", { class: "caption" }, "Si no lo hace, toma 2 tragos."));
-    }
+  if (c.type === "verdad" && c.stage === "pick") {
+    cls = " mx-card--pick";
+    const half = (id, text) =>
+      controls ? h("button", { class: `half half--${text[0].toLowerCase()}`, type: "button", onclick: () => choose(id) }, text) : h("div", { class: `half half--${text[0].toLowerCase()}` }, text);
+    body = [
+      h("div", { class: "top" }, h("p", { class: "who" }, "Le toca a"), person(c.target), controls ? null : h("p", { class: "small" }, `${nameOf(c.controller)} elige verdad o reto.`)),
+      h("div", { class: "halves" }, half("verdad", "Verdad"), half("reto", "Reto")),
+    ];
+  } else if (c.type === "verdad") {
+    body = [h("p", { class: "who" }, `${c.choice === "reto" ? "Reto" : "Verdad"} para ${nameOf(c.target)}`), say(c.text), foot("Si no lo hace, toma 2 tragos.")];
   } else if (c.type === "vota") {
-    body.push(...(c.stage === "result" && c.result ? resultBlock(c) : voteBlock(c)));
+    body = c.stage === "result" && c.result ? resultBlock(c) : voteBlock(c);
   } else if (c.type === "espalda") {
-    body.push(h("p", { class: "display mx-target" }, `${nameOf(c.target)} y ${nameOf(c.target2)}`));
+    const pair = `${nameOf(c.target)} y ${nameOf(c.target2)}`;
     if (c.stage === "ready") {
-      body.push(h("p", { class: "question" }, "Pónganse espalda con espalda."));
-      if (controls) body.push(btn("Comenzar", "jg-btn--pink", beginEspalda));
-      else body.push(h("p", { class: "caption" }, `${nameOf(c.controller)} toca "Comenzar" cuando estén listos.`));
+      body = [h("p", { class: "t1" }, pair), h("p", { class: "t4" }, "Pónganse espalda con espalda."), controls ? btn("Comenzar", "btn--main", beginEspalda) : foot(`${nameOf(c.controller)} toca "Comenzar" cuando estén listos.`)];
     } else {
-      body.push(h("p", { class: "question" }, c.text));
-      if (controls) {
-        body.push(h("p", { class: "caption" }, "Toca la tarjeta para otra pregunta. Toca Listo para pasar de ronda."));
-        cardClick = reroll;
-      }
+      body = [h("p", { class: "who" }, pair), say(c.text), controls ? foot("Toca la tarjeta para otra pregunta. Toca Listo para pasar de ronda.") : null];
+      if (controls) cardClick = (e) => e.target.closest("button") || reroll();
     }
   } else if (c.type === "regala") {
-    body.push(h("p", { class: "label" }, "Le toca a"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text));
+    body = [h("div", {}, h("p", { class: "who" }, "Le toca a"), person(c.target)), say(c.text)];
   } else if (c.type === "canciones") {
-    body.push(h("p", { class: "label" }, "Pone la canción"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text), c.sub ? h("p", { class: "mx-sub" }, c.sub) : null);
+    body = [h("p", { class: "who" }, `Pone la canción ${nameOf(c.target)}`), say(c.text), c.sub ? foot(c.sub) : null];
   } else if (c.type === "kiss") {
-    body.push(h("p", { class: "label" }, "Toma quien lo haya hecho"), h("p", { class: "question" }, c.text));
+    body = [h("p", { class: "who" }, "Toma quien lo haya hecho"), say(c.text)];
   } else if (c.type === "toma") {
-    body.push(h("p", { class: "label" }, "Para todos"), h("p", { class: "question" }, c.text));
+    body = [h("p", { class: "who" }, "Para todos"), say(c.text)];
   } else if (c.type === "secreta") {
-    body.push(h("p", { class: "label" }, "Pregunta secreta para"), h("p", { class: "display mx-target" }, nameOf(c.target)));
-    if (c.target === me) body.push(h("p", { class: "question" }, c.text), h("p", { class: "caption" }, "Responde en voz alta, sin decir la pregunta. Si no quieres, toma 2."));
-    else body.push(h("p", { class: "caption" }, `${nameOf(c.target)} lee una pregunta en su celular y responde en voz alta. Adivinen cuál era.`));
+    body = [h("div", {}, h("p", { class: "who" }, "Pregunta secreta para"), person(c.target))];
+    if (c.target === me) body.push(say(c.text), foot("Responde en voz alta, sin decir la pregunta. Si no quieres, toma 2."));
+    else body.push(h("p", { class: "t4" }, `${nameOf(c.target)} lee una pregunta en su celular y responde en voz alta. Adivinen cuál era.`));
   } else if (esp) {
-    body.push(h("p", { class: "label" }, esp.name), h("p", { class: "question" }, c.text), c.type === "regla" ? h("p", { class: "caption" }, "Dura 8 cartas o hasta que alguien la rompa. Quien la rompe toma 2.") : null, c.type === "dedo" || c.type === "chancho" ? h("p", { class: "caption" }, "La última en hacerlo pierde y toma 2.") : null);
+    body = [say(c.text), c.type === "regla" ? foot("Dura 8 cartas o hasta que alguien la rompa. Quien la rompe toma 2.") : null, c.type === "dedo" || c.type === "chancho" ? foot("La última en hacerlo pierde y toma 2.") : null];
   } else if (c.type === "siete") {
-    body.push(h("p", { class: "label" }, "Empieza"), h("p", { class: "display mx-target" }, nameOf(c.target)), h("p", { class: "question" }, c.text));
+    body = [h("span", { class: "seven", "aria-hidden": "true" }, "7"), h("div", {}, h("p", { class: "who" }, "Empieza"), person(c.target)), h("p", { class: "t4" }, c.text)];
   } else {
-    body.push(h("p", { class: "question" }, c.text));
+    body = [say(c.text)];
   }
 
-  const canReroll = ["nunca", "kiss", "regala", "canciones", "toma", "secreta"].includes(c.type) || (c.type === "vota") || (c.type === "verdad" && c.stage === "shown");
+  // Una sola acción principal por carta. Mientras se vota o se elige, pasar de carta queda en segundo plano.
+  const choosing = (c.type === "vota" && c.stage === "vote") || (c.type === "verdad" && c.stage === "pick") || (c.type === "espalda" && c.stage === "ready");
+  const canReroll = ["nunca", "kiss", "regala", "canciones", "toma", "secreta", "vota"].includes(c.type) || (c.type === "verdad" && c.stage === "shown");
   const label = { nunca: "Otra frase", vota: "Otra pregunta" }[c.type] || "Otra";
-  const nextLabel = c.type === "espalda" ? "Listo" : "Siguiente";
-  const actions = [];
-  if (controls || (host && s.control === "host")) actions.push(btn(nextLabel, "jg-btn--pink", advance));
-  else if (host) actions.push(btn("Pasar turno", "jg-btn--sky", advance));
-  if (controls && c.type === "vota" && c.stage === "vote") actions.unshift(btn("Mostrar resultado", "jg-btn--sky", reveal));
-  if (controls && canReroll && !(c.type === "espalda")) actions.push(btn(label, "jg-btn--ghost", reroll));
-  const foot = h(
-    "div",
-    { class: "mx-foot" },
-    actions.length ? h("div", { class: "vm-actions" }, actions) : h("p", { class: "caption", style: "color:var(--ink-2)" }, `Controla ${nameOf(c.controller)}`),
-    controls && s.control === "turnos" ? h("p", { class: "caption", style: "color:var(--ink-2)" }, "Te tocó el celular. Pasa la carta cuando terminen.") : null
-  );
-
-  const cardEl = h("div", { class: `mx-card mx-card--${c.type}` }, body);
-  if (cardClick) {
-    cardEl.classList.add("is-tappable");
-    cardEl.addEventListener("click", (e) => {
-      if (!e.target.closest("button")) cardClick();
-    });
-  }
-
-  const homePanel = homeOpen
-    ? h(
-        "div",
-        { class: "jg-card mx-rules" },
-        h("p", { class: "answer" }, host ? "¿Terminar la partida y volver a la sala?" : "¿Salir de la partida?"),
-        h("div", { class: "vm-actions" }, btn(host ? "Terminar" : "Salir", "jg-btn--pink", host ? endGame : leaveGame), btn("Seguir jugando", "jg-btn--ghost", () => { homeOpen = false; render(); }))
-      )
-    : null;
+  const canPass = controls || (host && s.control === "host");
+  const main = [];
+  const more = [];
+  if (controls && c.type === "vota" && c.stage === "vote") main.push(btn("Mostrar resultado", "btn--main", reveal));
+  if (canPass) (choosing ? more : main).push(btn(c.type === "espalda" ? "Listo" : "Siguiente", choosing ? "btn--text" : "btn--main", passCard));
+  else if (host) more.push(btn("Pasar turno", "btn--text", passCard));
+  if (controls && canReroll) more.push(btn(label, "btn--text", reroll));
 
   return h(
     "div",
     { class: "mx-play" },
     head,
-    homePanel,
-    cardEl,
-    c.banners && c.banners.length ? h("div", { class: "mx-banners" }, c.banners.map((b) => h("span", { class: "vm-tag" }, `${b.t} · ${b.left > 1 ? b.left - 1 + " cartas más" : "última carta"}`))) : null,
-    rulesOpen ? h("div", { class: "jg-card mx-rules" }, h("p", { class: "label" }, `Reglas: ${g.name}`), h("p", { class: "body" }, g.rules)) : null,
-    foot
+    // Siempre presente, para que abrir un panel no mueva la carta de lugar en el DOM.
+    h(
+      "div",
+      { class: "panels" },
+      homeOpen
+        ? h(
+            "div",
+            { class: "panel" },
+            h("p", { class: "lead" }, host ? "¿Terminar la partida y volver a la sala?" : "¿Salir de la partida?"),
+            h("div", { class: "pair" }, btn(host ? "Terminar" : "Salir", "btn--main", host ? endGame : leaveGame), btn("Seguir", "btn--line", () => { homeOpen = false; render(); }))
+          )
+        : null,
+      rulesOpen ? h("div", { class: "panel" }, h("p", { class: "lead" }, g.name), h("p", {}, g.rules)) : null
+    ),
+    h("div", { class: "deck" }, h("div", { class: `mx-card mx-card--${c.type}${cls}${cardClick ? " is-tappable" : ""}`, onclick: cardClick }, body)),
+    c.banners && c.banners.length ? h("div", { class: "mx-banners" }, c.banners.map((b) => h("p", {}, `${b.t}: ${b.left > 1 ? plural(b.left - 1, "carta más", "cartas más") : "última carta"}`))) : null,
+    h(
+      "div",
+      { class: "mx-foot" },
+      controls && s.control === "turnos" ? h("p", {}, "Te tocó el celular. Pasa la carta cuando terminen.") : null,
+      canPass ? null : h("p", {}, `Controla ${nameOf(c.controller)}`),
+      main,
+      more.length ? h("div", { class: "pair" }, more) : null
+    )
   );
 }
 
 // ---------- render ----------
 
 function buildScreen() {
-  if (!session || !room) return { key: "home", kids: homeView(), cls: "" };
-  if (room.status === "lobby") return { key: "lobby", kids: lobbyView(), cls: "" };
+  if (!session) return { key: "home", kids: homeView(), cls: "" };
+  if (!room) return { key: "wait", kids: [waitView()], cls: "" };
+  if (room.status === "lobby") return { key: "lobby", kids: lobbyView(), cls: "lobby is-fresh" };
   const c = currentCard();
-  if (!c) return { key: "wait", kids: [h("p", { class: "body" }, "Cargando partida")], cls: "" };
-  return { key: `card-${room.game.count || 0}-${c.cid}-${c.vid || ""}-${c.stage || ""}`, kids: [cardView()], cls: "vm-screen--play" };
+  if (!c) {
+    slow = true;
+    return { key: "wait", kids: [waitView()], cls: "" };
+  }
+  return { key: `card-${room.game.count || 0}|${c.cid}-${c.vid || ""}-${c.stage || ""}`, kids: [cardView()], cls: "table" };
+}
+
+// La carta que se va sale volando sobre la nueva.
+function throwCard() {
+  const old = root.querySelector(".mx-card");
+  if (!old || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = old.getBoundingClientRect();
+  const ghost = old.cloneNode(true);
+  ghost.classList.add("leaving");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
+  Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  document.body.append(ghost);
+  setTimeout(() => ghost.remove(), 400);
 }
 
 function render() {
   if (!store) return;
-  const y = window.scrollY;
   const { key, kids, cls } = buildScreen();
-  const fresh = key !== lastKey;
+  const main = root.firstElementChild;
+  const same = key === lastKey && key !== "home" && main;
+  if (same) {
+    // Misma pantalla: se actualiza en su lugar, sin repetir animaciones ni perder toques.
+    morphKids(main, kids.flat().filter(Boolean));
+  } else {
+    // Carta nueva: entra desde el mazo. Misma carta con otro texto o etapa: cambia solo el texto.
+    const newCard = key.split("|")[0] !== lastKey.split("|")[0];
+    if (cls === "table" && newCard) throwCard();
+    root.replaceChildren(h("main", { class: `screen ${cls} ${newCard ? "is-new" : "is-swap"}` }, kids));
+    document.body.classList.toggle("table", cls === "table");
+    window.scrollTo(0, 0);
+  }
   lastKey = key;
-  root.replaceChildren(h("main", { class: `vm-screen ${cls}${fresh ? " jg-in" : ""}` }, kids));
-  window.scrollTo(0, fresh ? 0 : y);
 }
 
 // ---------- arranque ----------
 
+function bootError() {
+  document.getElementById("bootmsg")?.replaceChildren("No pude conectar. Revisa tu internet y ", h("a", { class: "link", href: "" }, "vuelve a intentar"), ".");
+}
+
 async function boot() {
-  root.replaceChildren(h("main", { class: "vm-screen" }, h("p", { class: "body" }, "Cargando")));
   try {
-    store = await Promise.race([
-      createStore(),
-      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000)),
-    ]);
+    store = await withTimeout(createStore(), 10000);
   } catch (e) {
     console.error(e);
-    root.replaceChildren(h("main", { class: "vm-screen" }, h("p", { class: "vm-error" }, "No pude cargar Firebase. Revisa firebase-config.js y tu internet.")));
+    bootError();
     return;
   }
   draftName = localStorage.getItem("vpm-name") || "";
   session = loadSession();
-  try {
-    if (session) watchRoom(session.code);
-    else render();
-  } catch (e) {
-    console.error(e);
-    saveSession(null);
-    session = null;
-    render();
-  }
+  if (session) watchRoom(session.code);
+  render();
 }
-
-window.addEventListener("error", (ev) => {
-  if (root.textContent.trim() === "Cargando") root.replaceChildren(h("main", { class: "vm-screen" }, h("p", { class: "vm-error" }, "Error: " + (ev.message || "desconocido"))));
-});
 
 boot();

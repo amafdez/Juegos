@@ -1,8 +1,8 @@
 // Motor del Mix de carrete: elige la siguiente carta. Sin DOM ni Firebase, para poder probarlo.
-import { GAMES, NUNCA, VERDAD, RETO, ESPALDA, REGALA, CANCIONES, TOMA, SECRETA, ESPECIALES } from "./cards.js";
-import { NUNCA_LISTA, KISS_LISTA } from "./lista.js";
-import { BANK } from "./questions.js";
-import { shuffle } from "./logic.js";
+import { GAMES, NUNCA, VERDAD, RETO, ESPALDA, REGALA, CANCIONES, TOMA, SECRETA, ESPECIALES } from "./cards.js?v=2";
+import { NUNCA_LISTA, KISS_LISTA } from "./lista.js?v=2";
+import { BANK } from "./questions.js?v=2";
+import { shuffle } from "./logic.js?v=2";
 
 export const ROUNDS = [5, 10, 15];
 

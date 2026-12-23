@@ -2,7 +2,7 @@
 //  - Firebase Realtime Database (cuando firebase-config.js tiene tus datos)
 //  - Modo demo en el navegador (localStorage), para probar con varias pestañas
 
-import { FIREBASE_CONFIG } from "../firebase-config.js";
+import { FIREBASE_CONFIG } from "../firebase-config.js?v=2";
 
 const FIREBASE_VERSION = "10.14.1";
 const clone = (v) => (v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)));

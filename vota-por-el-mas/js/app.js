@@ -1,5 +1,6 @@
-import { createStore } from "./store.js";
-import { BANK, CATEGORIES } from "./questions.js";
+import { createStore } from "./store.js?v=2";
+import { h, morphKids, ringed, sizeFor, nameSize, withTimeout } from "../../shared/ui.js?v=2";
+import { BANK, CATEGORIES } from "./questions.js?v=2";
 import {
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -17,7 +18,7 @@ import {
   planRounds,
   tallyRound,
   finalStats,
-} from "./logic.js";
+} from "./logic.js?v=2";
 
 const root = document.getElementById("app");
 
@@ -37,28 +38,14 @@ let endArmed = false;
 let armTimer = null;
 let leaveArmed = false;
 let leaveTimer = null;
+let slow = false; // la sala no ha respondido en 8 segundos
+let slowTimer = null;
 
 const now = () => Date.now() + clockOffset;
 const secondsSetting = (st) => (st && st.seconds !== undefined && st.seconds !== null ? Number(st.seconds) : DEFAULT_SECONDS);
 const deadlineFor = (st) => (secondsSetting(st) > 0 ? now() + secondsSetting(st) * 1000 : null);
 
 // ---------- utilidades ----------
-
-function h(tag, props = {}, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (v == null || v === false) continue;
-    if (k === "class") el.className = v;
-    else if (k === "vars") for (const [n, val] of Object.entries(v)) el.style.setProperty(n, val);
-    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v === true ? "" : v);
-  }
-  for (const kid of kids.flat()) {
-    if (kid == null || kid === false) continue;
-    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-  }
-  return el;
-}
 
 const uid = () => "p" + Math.random().toString(36).slice(2, 10);
 const sessionBox = () => (store && store.mode === "demo" ? sessionStorage : localStorage);
@@ -157,9 +144,22 @@ function enter(s) {
 function watchRoom(code) {
   if (unwatch) unwatch();
   let first = true;
-  unwatch = store.watch(`rooms/${code}`, (val) => {
-    room = val;
+  slow = false;
+  clearTimeout(slowTimer);
+  slowTimer = setTimeout(() => {
+    slow = true;
+    if (session) render();
+  }, 8000);
+  unwatch = store.watch(`rooms/${code}`, (val, err) => {
+    clearTimeout(slowTimer);
     if (!session) return;
+    if (err) {
+      homeMsg = "No tengo permiso para leer la sala. Revisa las reglas de Firebase.";
+      leave(false);
+      return;
+    }
+    slow = false;
+    room = val;
     if (!val) {
       homeMsg = first ? "Esa sala ya no existe." : "La sala se cerró.";
       leave(false);
@@ -181,17 +181,15 @@ async function leave(removeSelf) {
   if (unwatch) unwatch();
   unwatch = null;
   clearTimeout(revealTimer);
+  clearTimeout(slowTimer);
   clearInterval(uiTimer);
   session = null;
   room = null;
   saveSession(null);
   lastKey = "";
   if (s && removeSelf) {
-    try {
-      await store.remove(`rooms/${s.code}/players/${s.pid}`);
-    } catch {
-      /* da igual */
-    }
+    // Sin esperar: sin conexión no respondería y la pantalla quedaría pegada.
+    Promise.resolve(store.remove(`rooms/${s.code}/players/${s.pid}`)).catch(() => {});
   }
   render();
 }
@@ -374,6 +372,8 @@ function startCountdown() {
     const left = secondsLeft(g.deadline, now());
     el.textContent = fmtClock(left);
     el.classList.toggle("is-low", left <= 5);
+    const bar = document.querySelector(".clock span");
+    if (bar) bar.style.transform = `scaleX(${Math.min(1, Math.max(0, (g.deadline - now()) / (secondsSetting(room.settings) * 1000)))})`;
   };
   paint();
   uiTimer = setInterval(paint, 250);
@@ -381,22 +381,21 @@ function startCountdown() {
 
 // ---------- vistas ----------
 
-const btn = (text, cls, onClick, extra = {}) => h("button", { class: `jg-btn ${cls}`, type: "button", onclick: onClick, ...extra }, text);
+const btn = (text, cls, onClick, extra = {}) => h("button", { class: `btn ${cls}`, type: "button", onclick: onClick, ...extra }, text);
 const chip = (label, pressed, onClick) =>
-  h("button", { class: "vm-chip", type: "button", "aria-pressed": String(Boolean(pressed)), onclick: onClick }, label);
+  h("button", { class: "chip", type: "button", "aria-pressed": String(Boolean(pressed)), onclick: onClick }, label);
 const demoBanner = () =>
-  store.mode === "demo"
-    ? h("p", { class: "vm-demo" }, "Modo demo: sin Firebase solo funciona entre pestañas de este navegador.")
-    : null;
+  store.mode === "demo" ? h("p", { class: "demo" }, "Modo demo: sin Firebase solo funciona entre pestañas de este navegador.") : null;
+const setting = (label, chips, help) => h("div", { class: "field" }, h("span", {}, label), h("div", { class: "chips" }, chips), help ? h("p", { class: "small dim" }, help) : null);
 const consumeMsg = () => {
   const m = homeMsg;
   homeMsg = "";
-  return m ? h("p", { class: "vm-error", role: "alert" }, m) : null;
+  return m ? h("p", { class: "error", role: "alert" }, m) : null;
 };
 
 function homeView() {
   const name = h("input", {
-    class: "vm-input",
+    class: "input",
     id: "name",
     placeholder: "Tu nombre",
     maxlength: "14",
@@ -405,9 +404,9 @@ function homeView() {
     "aria-label": "Tu nombre",
   });
   const code = h("input", {
-    class: "vm-input vm-input--code",
+    class: "input input--code",
     id: "code",
-    placeholder: "CÓDIGO",
+    placeholder: "LOBO",
     maxlength: "4",
     autocomplete: "off",
     autocapitalize: "characters",
@@ -420,78 +419,103 @@ function homeView() {
     draftCode = code.value;
   });
 
-  const err = h("p", { class: "vm-error", role: "alert" });
+  const err = h("p", { class: "error", role: "alert" });
   const fail = (m) => {
     err.textContent = m;
   };
-  const run = async (fn) => {
+  const run = async (button, label, fn) => {
     if (busy) return;
     busy = true;
     fail("");
+    const before = button.textContent;
+    button.textContent = label;
+    button.disabled = true;
+    // Si se demora, solo se avisa: reactivar el botón permitiría entrar dos veces cuando vuelva la señal.
+    const notice = setTimeout(() => fail("La conexión está lenta. Si no avanza, recarga la página."), 10000);
     try {
       await fn();
+      fail("");
     } catch (e) {
       if (!(e instanceof UserError)) console.error(e);
-      fail(e instanceof UserError ? e.message : "No pude conectar. Revisa tu internet o firebase-config.js.");
+      fail(e instanceof UserError ? e.message : "No pude conectar. Revisa tu internet e intenta de nuevo.");
     } finally {
+      clearTimeout(notice);
       busy = false;
+      button.textContent = before;
+      button.disabled = false;
     }
   };
   const getName = () => {
     const n = cleanName(name.value);
-    if (!n) fail("Escribe tu nombre primero.");
+    if (!n) {
+      fail("Escribe tu nombre primero.");
+      name.focus();
+    }
     return n;
   };
   const doCreate = () => {
     const n = getName();
-    if (n) run(() => createRoom(n));
+    if (n) run(create, "Creando sala", () => createRoom(n));
   };
   const doJoin = () => {
     const n = getName();
     if (!n) return;
     const c = normalizeCode(code.value);
     if (c.length !== 4) return fail("El código tiene 4 letras.");
-    run(() => joinRoom(c, n));
+    run(join, "Entrando", () => joinRoom(c, n));
   };
+  const create = btn("Crear sala", "btn--main", doCreate);
+  const join = btn("Entrar", "btn--line", doJoin);
   code.addEventListener("keydown", (e) => e.key === "Enter" && doJoin());
   name.addEventListener("keydown", (e) => e.key === "Enter" && (normalizeCode(code.value).length === 4 ? doJoin() : doCreate()));
 
-  const initial = consumeMsg();
-  if (initial) err.textContent = initial.textContent;
+  if (homeMsg) fail(homeMsg);
+  homeMsg = "";
 
   return [
     h(
-      "div",
-      { class: "jg-stack" },
-      h("a", { class: "label", href: "../", style: "color:var(--ink-2)" }, "Todos los juegos"),
-      h("h1", { class: "display", style: "margin:0" }, "Vota por el más"),
-      h(
-        "p",
-        { class: "body" },
-        "Una pregunta, dos o cuatro nombres y todas votan. Algunas rondas son privadas y otras muestran quién votó por quién. Se sabe recién cuando termina la ronda."
-      )
+      "header",
+      { class: "hero hero--vota" },
+      h("a", { class: "link", href: "../" }, "Todos los juegos"),
+      h("h1", { class: "giant" }, "Vota por ", ringed("el más")),
+      h("p", { class: "about" }, "Una pregunta, de 2 a 6 nombres y todas votan. Solo en algunas rondas se sabe quién votó por quién.")
     ),
-    demoBanner(),
     h(
       "div",
-      { class: "jg-stack" },
-      h("label", { class: "vm-field" }, h("span", { class: "label" }, "Tu nombre"), name),
-      btn("Crear sala", "jg-btn--pink", doCreate),
-      h("p", { class: "caption", style: "color:var(--ink-2)" }, "O entra a una sala con su código."),
-      h("label", { class: "vm-field" }, h("span", { class: "label" }, "Código"), code),
-      btn("Entrar", "jg-btn--sky", doJoin),
-      err
+      { class: "block" },
+      h("label", { class: "field" }, "Tu nombre", name),
+      err,
+      create,
+      demoBanner()
+    ),
+    h(
+      "div",
+      { class: "block" },
+      h("label", { class: "field", for: "code" }, "¿Ya hay una sala? Entra con su código"),
+      h("div", { class: "join-row" }, code, join)
     ),
   ];
+}
+
+// Pantalla de espera. Siempre tiene salida: si la sala no responde, avisa y deja reintentar o volver.
+function waitView() {
+  return h(
+    "div",
+    { class: "waiting" },
+    h("p", { class: "t3" }, slow ? "La sala no responde" : "Entrando a la sala"),
+    slow ? h("p", {}, "Revisa tu internet. Si vuelve la señal, sigues donde estabas.") : null,
+    slow ? btn("Reintentar", "btn--main", () => location.reload()) : null,
+    slow ? btn("Volver al inicio", "btn--line", () => leave(false)) : null
+  );
 }
 
 function playerRows() {
   return h(
     "div",
-    { class: "vm-list" },
+    { class: "people" },
     sortedPlayerIds(room).map((id) => {
-      const tags = [id === room.hostId ? "Host" : null, id === session.pid ? "Tú" : null].filter(Boolean).join(" · ");
-      return h("div", { class: "vm-row" }, h("span", {}, nameOf(id)), tags ? h("span", { class: "vm-tag" }, tags) : null);
+      const tag = [id === session.pid ? "tú" : null, id === room.hostId ? "host" : null].filter(Boolean).join(", ");
+      return h("span", { class: "person" }, nameOf(id), tag ? h("small", {}, tag) : null);
     })
   );
 }
@@ -507,63 +531,41 @@ function lobbyView() {
   const settings = host
     ? h(
         "div",
-        { class: "jg-card vm-settings" },
-        h("div", { class: "vm-field" }, h("span", { class: "label" }, "Rondas"), h("div", { class: "vm-chips" }, ROUND_OPTIONS.map((r) => chip(String(r), Number(s.rounds) === r, () => setSetting("rounds", r))))),
-        h("div", { class: "vm-field" }, h("span", { class: "label" }, "Por ronda"), h("div", { class: "vm-chips" }, MODES.map((m) => chip(m.label, s.mode === m.id, () => setSetting("mode", m.id))))),
-        h(
-          "div",
-          { class: "vm-field" },
-          h("span", { class: "label" }, "Tiempo por ronda"),
-          h("div", { class: "vm-chips" }, TIME_OPTIONS.map((t) => chip(t ? `${t} s` : "Sin tiempo", secondsSetting(s) === t, () => setSetting("seconds", t)))),
-          h("p", { class: "caption", style: "color:var(--ink-2)" }, "La ronda termina cuando votan todas o se acaba el tiempo.")
-        ),
-        h(
-          "div",
-          { class: "vm-field" },
-          h("span", { class: "label" }, "Categorías"),
-          h("div", { class: "vm-chips" }, CATEGORIES.map((c) => chip(c.name, cats.includes(c.id), () => toggleCat(c.id)))),
-          h("p", { class: "caption", style: "color:var(--ink-2)" }, "Primos evita temas sexuales. Las otras no.")
-        )
+        { class: "block settings" },
+        setting("Rondas", ROUND_OPTIONS.map((r) => chip(String(r), Number(s.rounds) === r, () => setSetting("rounds", r)))),
+        setting("Nombres por ronda", MODES.map((m) => chip(m.label, s.mode === m.id, () => setSetting("mode", m.id)))),
+        setting("Tiempo por ronda", TIME_OPTIONS.map((t) => chip(t ? `${t} s` : "Sin tiempo", secondsSetting(s) === t, () => setSetting("seconds", t))), "La ronda termina cuando votan todas o se acaba el tiempo."),
+        setting("Categorías", CATEGORIES.map((c) => chip(c.name, cats.includes(c.id), () => toggleCat(c.id))), "Primos evita temas sexuales. Las otras no.")
       )
     : h(
         "div",
-        { class: "jg-card" },
-        h("p", { class: "answer" }, `Esperando a que ${nameOf(room.hostId)} empiece.`),
-        h("p", { class: "caption", style: "color:var(--ink-2)" }, `${plural(Number(s.rounds), "ronda", "rondas")} · ${modeLabel} · ${secondsSetting(s) ? secondsSetting(s) + " s" : "sin tiempo"} · ${catNames.join(", ")}`)
+        { class: "block" },
+        h("p", { class: "dim" }, `${plural(Number(s.rounds), "ronda", "rondas")}, ${modeLabel.toLowerCase()}, ${secondsSetting(s) ? secondsSetting(s) + " s" : "sin tiempo"}. ${catNames.join(", ")}.`)
       );
 
   const canStart = n >= MIN_PLAYERS && cats.length > 0 && !busy;
   return [
     h(
       "div",
-      { class: "jg-stack", style: "justify-items:center;text-align:center" },
-      h("p", { class: "label", style: "color:var(--ink-2)" }, "Código de la sala"),
-      h("p", { class: "mega vm-code", "aria-label": `Código ${session.code.split("").join(" ")}` }, session.code),
-      h("p", { class: "caption", style: "color:var(--ink-2)" }, "Compartan este código para entrar.")
+      { class: "code" },
+      h("p", {}, "Código de la sala"),
+      h("p", { class: "vm-code", "aria-label": `Código ${session.code.split("").join(" ")}` }, session.code),
+      h("p", {}, "Compartan este código para entrar.")
     ),
-    demoBanner(),
-    h("div", { class: "jg-stack" }, h("span", { class: "label" }, `Jugadores · ${n} de ${MAX_PLAYERS}`), playerRows()),
+    h("div", { class: "block" }, h("p", {}, `Están ${n} de ${MAX_PLAYERS}`), playerRows(), demoBanner()),
     settings,
-    consumeMsg(),
     h(
       "div",
-      { class: "jg-stack" },
-      host ? btn("Empezar", "jg-btn--pink", startGame, canStart ? {} : { disabled: "" }) : null,
-      host && n < MIN_PLAYERS ? h("p", { class: "caption", style: "color:var(--ink-2)" }, "Se necesitan al menos 2 personas.") : null,
-      host ? btn("Cerrar sala", "jg-btn--ghost", closeRoom) : btn("Salir", "jg-btn--ghost", () => leave(true))
+      { class: "dock" },
+      consumeMsg(),
+      host ? btn(n < MIN_PLAYERS ? "Falta al menos una más" : busy ? "Empezando" : "Empezar", "btn--main", startGame, canStart ? {} : { disabled: "" }) : h("p", {}, `Esperando a que ${nameOf(room.hostId)} empiece.`),
+      host ? btn("Cerrar sala", "btn--text", closeRoom) : btn("Salir", "btn--text", () => leave(true))
     ),
   ];
 }
 
-function questionBlock(text) {
-  return h("div", { class: "jg-q" }, h("p", { class: "question" }, text));
-}
-
-const leaveButton = () =>
-  leaveArmed ? btn("Toca otra vez para salir", "jg-btn--pink", askLeave) : btn("Salir de la partida", "jg-btn--ghost", askLeave);
-
-const endButton = () =>
-  endArmed ? btn("Toca otra vez para terminar", "jg-btn--pink", askEnd) : btn("Terminar partida", "jg-btn--ghost", askEnd);
+const leaveButton = () => btn(leaveArmed ? "Toca otra vez para salir" : "Salir de la partida", leaveArmed ? "btn--line" : "btn--text", askLeave);
+const endButton = () => btn(endArmed ? "Toca otra vez para terminar" : "Terminar partida", endArmed ? "btn--line" : "btn--text", askEnd);
 
 function voteView(g) {
   const r = g.rounds[g.current];
@@ -576,32 +578,30 @@ function voteView(g) {
 
   return h(
     "div",
-    { class: "vm-play" },
+    { class: "round" },
     h(
       "div",
-      { class: "jg-screen-head" },
-      h("span", { class: "label", style: "color:var(--ink-2)" }, `Ronda ${g.current + 1} de ${g.rounds.length}`),
-      left !== null ? h("span", { class: "jg-pill vm-timer" + (left <= 5 ? " is-low" : ""), role: "timer" }, fmtClock(left)) : null
+      { class: "ask" },
+      h(
+        "div",
+        { class: "ask-head" },
+        h("span", {}, `Ronda ${g.current + 1} de ${g.rounds.length}`),
+        left !== null ? h("span", { class: "vm-timer" + (left <= 5 ? " is-low" : ""), role: "timer" }, fmtClock(left)) : null
+      ),
+      h("p", { class: sizeFor(r.q) }, r.q)
     ),
-    questionBlock(r.q),
+    h("div", { class: "clock", "aria-hidden": "true" }, h("span", { style: left === null ? "transform:scaleX(0)" : `transform:scaleX(${Math.min(1, Math.max(0, (g.deadline - now()) / (secondsSetting(room.settings) * 1000)))})` })),
     h(
       "div",
-      { class: "jg-vote" + (r.cand.length >= 4 ? " is-4" : ""), role: "group", "aria-label": "Elige una persona" },
-      r.cand.map((c) =>
-        h(
-          "button",
-          { class: "jg-vote-opt" + (mine === c ? " is-selected" : ""), type: "button", "aria-pressed": String(mine === c), onclick: () => castVote(c) },
-          nameOf(c)
-        )
-      )
+      { class: "names", role: "group", "aria-label": "Elige una persona" },
+      r.cand.map((c) => h("button", { class: "vote", type: "button", "aria-pressed": String(mine === c), onclick: () => castVote(c) }, nameOf(c)))
     ),
     h(
       "div",
-      { class: "vm-foot" },
-      h("p", { class: "caption", style: "color:var(--ink-2)", "aria-live": "polite" }, `${done} de ${here.length} votaron · ${mine ? "Puedes cambiar tu voto" : "Toca un nombre para votar"}`),
-      isHost()
-        ? h("div", { class: "vm-actions" }, done > 0 && pending.length ? btn("Mostrar resultados", "jg-btn--outline", showResults) : null, endButton())
-        : h("div", { class: "vm-actions" }, leaveButton())
+      { class: "dock" },
+      h("p", { "aria-live": "polite" }, `${done} de ${here.length} votaron. ${mine ? "Puedes cambiar tu voto." : "Toca un nombre."}`),
+      isHost() && done > 0 && pending.length ? btn("Mostrar resultados", "btn--line", showResults) : null,
+      isHost() ? endButton() : leaveButton()
     )
   );
 }
@@ -609,146 +609,127 @@ function voteView(g) {
 function resultView(g) {
   const r = g.rounds[g.current];
   const t = tallyRound(r.cand, votesFor(g.current));
-  const total = Object.values(t.counts).reduce((a, b) => a + b, 0) || 1;
-  const rows = [...r.cand].sort((a, b) => t.counts[b] - t.counts[a]);
+  const rows = r.cand.filter((c) => !t.winners.includes(c)).sort((a, b) => t.counts[b] - t.counts[a]);
   const last = g.current + 1 >= g.rounds.length;
+  const tie = t.winners.length > 1;
+  const longest = t.winners.map(nameOf).sort((a, b) => b.length - a.length)[0] || "";
+  const size = t.winners.length > 2 ? "n4" : tie && nameSize(longest) === "n1" ? "n2" : nameSize(longest);
+  const whoFor = (c) => (r.public && t.voters[c].length ? `${t.voters[c].length === 1 ? "Votó" : "Votaron"} ${t.voters[c].map(nameOf).join(", ")}` : null);
 
   return h(
     "div",
-    { class: "vm-play vm-play--result" },
-    h("div", { class: "jg-screen-head" }, h("span", { class: "label", style: "color:var(--ink-2)" }, `Ronda ${g.current + 1} de ${g.rounds.length} · Voto ${r.public ? "público" : "privado"}`)),
-    questionBlock(r.q),
+    { class: "round" },
     h(
       "div",
-      { class: "jg-results vm-results" },
-      rows.map((c) => {
-        const win = t.winners.includes(c);
-        const voters = r.public ? t.voters[c] : [];
-        return h(
-          "div",
-          { class: "jg-result" + (win ? " is-winner" : "") + (voters.length ? " has-voters" : ""), vars: { "--share": Math.round((t.counts[c] / total) * 100) } },
-          h("span", { class: "bar" }),
-          h("span", { class: "name" }, nameOf(c)),
-          win ? h("span", { class: "tag label" }, "Más votado") : h("span"),
-          h("span", { class: "count" }, String(t.counts[c])),
-          voters.length ? h("span", { class: "voters" }, voters.map((v) => h("span", { class: "vm-tag" }, nameOf(v)))) : null
-        );
-      })
+      { class: "reveal" },
+      h("div", { class: "ask-head" }, h("span", {}, `Ronda ${g.current + 1} de ${g.rounds.length}`), h("span", {}, r.public ? "Voto público" : "Voto privado")),
+      h("p", { class: "q" }, r.q),
+      h(
+        "div",
+        { class: "winners" },
+        t.winners.length
+          ? t.winners.map((c, i) => h("p", { class: `winner ${size}` }, ringed(nameOf(c), { draws: true, wait: `${0.45 + i * 0.25}s` })))
+          : h("p", { class: "t2" }, "Nadie votó")
+      ),
+      t.winners.length
+        ? h("div", { class: "tally" }, h("p", {}, `${plural(t.max, "voto", "votos")}${tie ? " cada una. Empate." : ""}`), t.winners.map((c) => (whoFor(c) ? h("p", { class: "small" }, tie ? `Por ${nameOf(c)}: ${t.voters[c].map(nameOf).join(", ")}` : whoFor(c)) : null)))
+        : null
     ),
     h(
       "div",
-      { class: "vm-foot" },
-      isHost()
-        ? h("div", { class: "vm-actions" }, btn(last ? "Ver podio" : "Siguiente", "jg-btn--sky", nextRound), last ? null : endButton())
-        : h(
-            "div",
-            { class: "vm-actions" },
-            h("p", { class: "caption", style: "color:var(--ink-2)" }, `Sigue ${nameOf(room.hostId)}.`),
-            leaveButton()
-          )
+      { class: "rest" },
+      rows.map((c) => h("div", { class: "row" }, h("span", {}, nameOf(c)), h("span", { class: "n" }, String(t.counts[c])), whoFor(c) ? h("span", { class: "who" }, whoFor(c)) : null))
+    ),
+    h(
+      "div",
+      { class: "dock" },
+      isHost() ? btn(last ? "Ver el final" : "Siguiente", "btn--main", nextRound) : h("p", {}, `${nameOf(room.hostId)} pasa a la siguiente.`),
+      isHost() ? (last ? null : endButton()) : leaveButton()
     )
   );
 }
 
 function finalView(g) {
+  const dock = h(
+    "div",
+    { class: "dock" },
+    isHost() ? btn("Jugar otra vez", "btn--main", playAgain) : null,
+    isHost() ? btn("Cerrar sala", "btn--text", closeRoom) : btn("Salir", "btn--text", leaveGame)
+  );
+  if (g.played === 0) return [h("div", { class: "final" }, h("h1", { class: "t1" }, "No se jugó ninguna ronda")), dock];
+
   const players = Object.fromEntries(g.order.map((id) => [id, { name: nameOf(id) }]));
   const playedRounds = g.rounds.slice(0, g.played);
-  const earlyEnd = g.played < g.rounds.length;
-  const label = `${earlyEnd ? "Partida terminada antes" : "Fin de la partida"} · ${plural(g.played, "ronda", "rondas")}`;
-  if (g.played === 0)
-    return [
-      h("div", { class: "jg-stack" }, h("p", { class: "label", style: "color:var(--ink-2)" }, "Partida terminada"), h("h1", { class: "display", style: "margin:0" }, "No se jugó ninguna ronda")),
-      h(
-        "div",
-        { class: "jg-stack" },
-        isHost() ? btn("Jugar otra vez", "jg-btn--butter", playAgain) : null,
-        isHost() ? btn("Cerrar sala", "jg-btn--ghost", closeRoom) : btn("Salir", "jg-btn--ghost", leaveGame)
-      ),
-    ];
   const votesByRound = Object.fromEntries(playedRounds.map((_, i) => [i, votesFor(i)]));
   const { ranking, leaders } = finalStats({ rounds: playedRounds, votesByRound, players });
-  const top = ranking.slice(0, 3);
-  const maxVotes = Math.max(1, ...ranking.map((s) => s.received));
-  const headline = leaders.length === 1 ? `Más votado: ${leaders[0].name}` : `Empate: ${leaders.map((l) => l.name).join(", ")}`;
-
-  const step = (s, place) =>
-    h(
-      "div",
-      { class: `jg-step jg-step--${place}` },
-      h("span", { class: "answer" }, s.name),
-      h("span", { class: "caption" }, plural(s.received, "voto", "votos")),
-      h("div", { class: "jg-block" }, String(place))
-    );
-  const podium =
-    top.length >= 3
-      ? [step(top[1], 2), step(top[0], 1), step(top[2], 3)]
-      : [step(top[1], 2), step(top[0], 1)];
+  const max = Math.max(1, ...ranking.map((s) => s.received));
+  // El tamaño del nombre depende de los votos, con tope según su largo para que quepa.
+  const fs = (s) => Math.min(22 + 58 * (s.received / max), 440 / Math.max(5, s.name.length));
 
   return [
-    h("div", { class: "jg-stack" }, h("p", { class: "label", style: "color:var(--ink-2)" }, label), h("h1", { class: "display", style: "margin:0" }, headline)),
-    h("div", { class: "jg-podium", style: top.length < 3 ? "grid-template-columns:1fr 1fr" : "" }, podium),
     h(
       "div",
-      { class: "jg-stack" },
-      h("p", { class: "caption", style: "color:var(--ink-2)" }, "Votos recibidos y rondas ganadas."),
+      { class: "final" },
+      h("p", {}, `${g.played < g.rounds.length ? "Partida terminada antes" : "Fin de la partida"}, ${plural(g.played, "ronda", "rondas")}`),
+      h("h1", { class: "t3" }, leaders.length === 1 ? "La más votada de la noche" : "Empate en la cima"),
       h(
-        "div",
-        { class: "jg-results" },
-        ranking.map((s) =>
-          h(
-            "div",
-            { class: "jg-result" + (leaders.some((l) => l.id === s.id) ? " is-winner" : ""), vars: { "--share": Math.round((s.received / maxVotes) * 100) } },
-            h("span", { class: "bar" }),
-            h("span", { class: "name" }, s.name),
-            h("span", { class: "tag label" }, plural(s.wins, "ronda", "rondas")),
-            h("span", { class: "count" }, String(s.received))
-          )
-        )
+        "ol",
+        { class: "board" },
+        ranking.map((s, i) => {
+          const lead = s.received > 0 && leaders.some((l) => l.id === s.id);
+          return h(
+            "li",
+            { vars: { "--fs": `${Math.round(fs(s))}px`, "--i": i } },
+            h("span", { class: "nm" + (lead ? " lead" : "") }, lead ? ringed(s.name, { draws: true, wait: "0.6s" }) : s.name),
+            h("span", { class: "v" }, plural(s.received, "voto", "votos"), h("br"), `ganó ${plural(s.wins, "ronda", "rondas")}`)
+          );
+        })
       )
     ),
-    h(
-      "div",
-      { class: "jg-stack" },
-      isHost() ? btn("Jugar otra vez", "jg-btn--butter", playAgain) : null,
-      isHost() ? btn("Cerrar sala", "jg-btn--ghost", closeRoom) : btn("Salir", "jg-btn--ghost", leaveGame)
-    ),
+    dock,
   ];
 }
 
 // ---------- render ----------
 
 function buildScreen() {
-  if (!session || !room) return { key: "home", kids: homeView(), cls: "" };
-  if (room.status === "lobby") return { key: "lobby", kids: lobbyView(), cls: "" };
-  if (!room.game) return { key: "wait", kids: [h("p", { class: "body" }, "Cargando partida")], cls: "" };
+  if (!session) return { key: "home", kids: homeView(), cls: "" };
+  if (!room || (room.status === "playing" && !room.game)) return { key: "wait", kids: [waitView()], cls: "" };
+  if (room.status === "lobby") return { key: "lobby", kids: lobbyView(), cls: "lobby" };
   const g = gameView();
-  if (g.phase === "vote") return { key: `vote-${g.current}`, kids: [voteView(g)], cls: "vm-screen--play" };
-  if (g.phase === "result") return { key: `result-${g.current}`, kids: [resultView(g)], cls: "vm-screen--play" };
+  if (g.phase === "vote") return { key: `vote-${g.current}`, kids: [voteView(g)], cls: "" };
+  if (g.phase === "result") return { key: `result-${g.current}`, kids: [resultView(g)], cls: "" };
   return { key: "final", kids: finalView(g), cls: "" };
 }
 
 function render() {
   if (!store) return;
-  const y = window.scrollY;
   const { key, kids, cls } = buildScreen();
-  const fresh = key !== lastKey;
+  const main = root.firstElementChild;
+  const same = key === lastKey && key !== "home" && main;
+  if (same) {
+    // Misma pantalla: se actualiza en su lugar, sin repetir animaciones ni perder toques.
+    morphKids(main, kids.flat().filter(Boolean));
+  } else {
+    root.replaceChildren(h("main", { class: `screen ${cls} is-fresh` }, kids));
+    window.scrollTo(0, 0);
+  }
   lastKey = key;
-  const main = h("main", { class: `vm-screen ${cls}${fresh ? " jg-in" : ""}` }, kids);
-  root.replaceChildren(main);
-  if (!fresh) window.scrollTo(0, y);
-  else window.scrollTo(0, 0);
   startCountdown();
 }
 
 // ---------- arranque ----------
 
+function bootError() {
+  document.getElementById("bootmsg")?.replaceChildren("No pude conectar. Revisa tu internet y ", h("a", { class: "link", href: "" }, "vuelve a intentar"), ".");
+}
+
 async function boot() {
-  root.replaceChildren(h("main", { class: "vm-screen" }, h("p", { class: "body" }, "Cargando")));
   try {
-    store = await createStore();
+    store = await withTimeout(createStore(), 10000);
   } catch (e) {
     console.error(e);
-    root.replaceChildren(h("main", { class: "vm-screen" }, h("p", { class: "vm-error" }, "No pude cargar Firebase. Revisa firebase-config.js y tu internet.")));
+    bootError();
     return;
   }
   store.serverOffset((o) => {
@@ -757,7 +738,7 @@ async function boot() {
   draftName = localStorage.getItem("vpm-name") || "";
   session = loadSession();
   if (session) watchRoom(session.code);
-  else render();
+  render();
 }
 
 boot();

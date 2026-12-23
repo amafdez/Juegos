@@ -3,43 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fff8ee">
-  <title>Juegos</title>
+  <meta name="theme-color" content="#3a0618">
+  <title>Juegos de grupo</title>
+  <meta name="description" content="Tres juegos para el celular: Vota por el más, Mix de carrete y Bingo disco.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="vota-por-el-mas/css/tokens.css">
-  <link rel="stylesheet" href="vota-por-el-mas/css/bundle.css">
-  <link rel="stylesheet" href="vota-por-el-mas/css/game.css">
+  <link rel="preload" href="shared/fonts/AstridGrotesk-Bold.otf" as="font" type="font/otf" crossorigin>
+  <style>@view-transition { navigation: auto; }</style>
+  <link rel="stylesheet" href="shared/estilo.css?v=2">
   <style>
-    .menu-card { display: grid; gap: var(--space-2); padding: var(--space-6) var(--space-4); border-radius: var(--radius-lg); text-decoration: none; color: var(--ink); }
-    .menu-card--pink { background: var(--pink-soft); }
-    .menu-card--sky { background: var(--sky-soft); }
-    .menu-card--butter { background: var(--butter-soft); }
-    .menu-card h2 { margin: 0; font: var(--text-answer); font-size: 28px; }
-    .menu-card p { margin: 0; }
+    body { background: var(--guinda); display: flex; flex-direction: column; }
+    .top { color: var(--hielo); padding: calc(14px + env(safe-area-inset-top)) 20px 14px; font-size: 22px; line-height: 1; }
+    main { flex: 1; display: grid; grid-auto-rows: 1fr; }
+    .band {
+      position: relative; overflow: hidden; isolation: isolate; min-height: 224px; padding: 22px 20px 20px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 18px; text-decoration: none; color: var(--guinda);
+    }
+    .band:focus-visible { outline-offset: -8px; }
+    .band h2 { font-size: clamp(56px, 18.5vw, 92px); line-height: .88; letter-spacing: -.045em; }
+    .band p { max-width: 27ch; font-size: 17px; line-height: 1.3; }
+    .band--vota { background: var(--chicle); view-transition-name: juego-vota; }
+    .band--mix p { max-width: 17ch; }
+    .band--mix { background: var(--labial); color: var(--hielo); view-transition-name: juego-mix; }
+    .band--bingo { background: var(--plata); view-transition-name: juego-bingo; }
+    .band .mirror { z-index: -1; }
+
+    /* Cartas que asoman del mazo */
+    .fan { position: absolute; z-index: -1; right: 0; top: 0; bottom: 0; width: 50%; pointer-events: none; }
+    .fan span {
+      position: absolute; right: 24px; top: 134px; width: 104px; height: 150px; border-radius: 8px; padding: 10px; font-size: 18px; line-height: 1; letter-spacing: -.02em;
+      color: var(--guinda); transform-origin: 50% 130%; transform: rotate(var(--r)); box-shadow: 0 0 0 1.5px var(--guinda);
+      transition: transform .35s var(--out); animation: fan .6s var(--out) .55s backwards;
+    }
+    .fan span:nth-child(-n+2) { color: transparent; }
+    .fan span:nth-child(1) { --r: -13deg; --r2: -32deg; background: var(--plata); }
+    .fan span:nth-child(2) { --r: 2deg; --r2: 0deg; background: var(--hielo); }
+    .fan span:nth-child(3) { --r: 17deg; --r2: 34deg; background: var(--chicle); }
+    @keyframes fan { from { transform: translateY(120%) rotate(0deg); } }
+    @media (hover: hover) { .band--mix:hover .fan span { transform: rotate(var(--r2)); } }
+
+    @media (max-width: 370px) { .band--mix p { max-width: 12ch; } .fan span { right: 14px; } .fan span:nth-child(1) { display: none; } }
+    @media (min-width: 860px) {
+      .top { padding: 22px 28px; font-size: 26px; }
+      main { grid-auto-flow: column; grid-auto-columns: 1fr; }
+      .band { padding: 32px 28px 30px; }
+      .band h2 { font-size: clamp(58px, 7vw, 132px); }
+      .band p, .band--mix p { font-size: 20px; max-width: 27ch; }
+      .fan { top: auto; bottom: 120px; height: 300px; width: 100%; }
+      .fan span { width: 168px; height: 232px; font-size: 28px; right: calc(50% - 84px); top: 0; padding: 14px; }
+      .fan span:nth-child(-n+2) { color: var(--guinda); }
+      .fan span:nth-child(2) { padding-right: 60px; }
+      .fan span:nth-child(1) { --r: -24deg; }
+      .fan span:nth-child(3) { --r: 26deg; }
+    }
   </style>
 </head>
-<body class="jg-page">
-  <div class="vm-app">
-    <main class="vm-screen">
-      <div class="jg-stack">
-        <p class="label" style="color:var(--ink-2)">Juegos de grupo</p>
-        <h1 class="display" style="margin:0">Elige un juego</h1>
-      </div>
-      <div class="jg-stack">
-        <a class="menu-card menu-card--pink" href="vota-por-el-mas/">
-          <h2>Vota por el más</h2>
-          <p class="body">Una pregunta, de 2 a 6 nombres y todas votan. Rondas públicas y privadas.</p>
-        </a>
-        <a class="menu-card menu-card--sky" href="mix-de-carrete/">
-          <h2>Mix de carrete</h2>
-          <p class="body">Juegos para tomar que van saliendo al azar: nunca nunca, verdad o reto, canciones y más.</p>
-        </a>
-        <a class="menu-card menu-card--butter" href="bingo-disco/">
-          <h2>Bingo disco</h2>
-          <p class="body">Cada una con su cartilla de misiones para la noche. Tacha hasta hacer línea o bingo.</p>
-        </a>
-      </div>
-    </main>
-  </div>
+<body>
+  <h1 class="top">Juegos de grupo</h1>
+  <main>
+    <a class="band band--vota" href="vota-por-el-mas/">
+      <h2>Vota por <span class="ringed">el más<svg class="ring draws" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M158 12C112-3 40 1 14 30-8 56 22 90 88 95c62 4 108-16 107-48C194 16 142 3 84 8"/></svg></span></h2>
+      <p>Sale una pregunta, todas votan por alguien del grupo.</p>
+    </a>
+    <a class="band band--mix" href="mix-de-carrete/">
+      <span class="fan" aria-hidden="true"><span>Nunca nunca</span><span>Verdad o reto</span><span>El siete</span></span>
+      <h2>Mix de<br>carrete</h2>
+      <p>Cartas para tomar que salen al azar.</p>
+    </a>
+    <a class="band band--bingo" href="bingo-disco/">
+      <span class="mirror waves" aria-hidden="true"></span>
+      <h2>Bingo<br>disco</h2>
+      <p>Una cartilla de misiones para la noche.</p>
+    </a>
+  </main>
+  <script src="shared/espejo.js?v=2"></script>
+  <script>
+    const pared = document.querySelector(".mirror");
+    espejo(pared, 58);
+    let ancho = innerWidth;
+    addEventListener("resize", () => { if (innerWidth !== ancho) { ancho = innerWidth; espejo(pared, 58); } });
+  </script>
 </body>
 </html>
