@@ -1,5 +1,5 @@
 import { createStore } from "./store.js?v=2";
-import { h, morphKids, ringed, sizeFor, nameSize, withTimeout } from "../../shared/ui.js?v=2";
+import { h, morphKids, forma, sizeFor, nameSize, withTimeout } from "../../shared/ui.js?v=2";
 import { BANK, CATEGORIES } from "./questions.js?v=2";
 import {
   MAX_PLAYERS,
@@ -381,6 +381,10 @@ function startCountdown() {
 
 // ---------- vistas ----------
 
+// Cada persona y cada ronda toma un color de la paleta (clases c-* en estilo.css).
+const TONOS = ["rosa", "lila", "mostaza", "azul", "crema"];
+const tono = (i) => `c-${TONOS[i % TONOS.length]}`;
+
 const btn = (text, cls, onClick, extra = {}) => h("button", { class: `btn ${cls}`, type: "button", onclick: onClick, ...extra }, text);
 const chip = (label, pressed, onClick) =>
   h("button", { class: "chip", type: "button", "aria-pressed": String(Boolean(pressed)), onclick: onClick }, label);
@@ -475,9 +479,10 @@ function homeView() {
   return [
     h(
       "header",
-      { class: "hero hero--vota" },
+      { class: "poster hero hero--vota" },
+      forma("orbes", "#eddbb4,#e090a5,#e2a345,#c9604a,#d0afd8", 2, { viva: true }),
       h("a", { class: "link", href: "../" }, "Todos los juegos"),
-      h("h1", { class: "giant" }, "Vota por ", ringed("el más")),
+      h("h1", { class: "giant" }, "Vota por", h("br"), "el más"),
       h("p", { class: "about" }, "Una pregunta, de 2 a 6 nombres y todas votan. Solo en algunas rondas se sabe quién votó por quién.")
     ),
     h(
@@ -513,9 +518,9 @@ function playerRows() {
   return h(
     "div",
     { class: "people" },
-    sortedPlayerIds(room).map((id) => {
+    sortedPlayerIds(room).map((id, i) => {
       const tag = [id === session.pid ? "tú" : null, id === room.hostId ? "host" : null].filter(Boolean).join(", ");
-      return h("span", { class: "person" }, nameOf(id), tag ? h("small", {}, tag) : null);
+      return h("span", { class: `person ${tono(i)}` }, nameOf(id), tag ? h("small", {}, tag) : null);
     })
   );
 }
@@ -547,7 +552,8 @@ function lobbyView() {
   return [
     h(
       "div",
-      { class: "code" },
+      { class: "poster code c-crema" },
+      forma("orbes", "#eddbb4,#e090a5,#e2a345,#c9604a,#d0afd8", 5),
       h("p", {}, "Código de la sala"),
       h("p", { class: "vm-code", "aria-label": `Código ${session.code.split("").join(" ")}` }, session.code),
       h("p", {}, "Compartan este código para entrar.")
@@ -581,16 +587,16 @@ function voteView(g) {
     { class: "round" },
     h(
       "div",
-      { class: "ask" },
+      { class: `poster ask ${tono(g.current)}` },
       h(
         "div",
         { class: "ask-head" },
         h("span", {}, `Ronda ${g.current + 1} de ${g.rounds.length}`),
         left !== null ? h("span", { class: "vm-timer" + (left <= 5 ? " is-low" : ""), role: "timer" }, fmtClock(left)) : null
       ),
-      h("p", { class: sizeFor(r.q) }, r.q)
+      h("p", { class: sizeFor(r.q) }, r.q),
+      h("div", { class: "clock", "aria-hidden": "true" }, h("span", { style: left === null ? "transform:scaleX(0)" : `transform:scaleX(${Math.min(1, Math.max(0, (g.deadline - now()) / (secondsSetting(room.settings) * 1000)))})` })),
     ),
-    h("div", { class: "clock", "aria-hidden": "true" }, h("span", { style: left === null ? "transform:scaleX(0)" : `transform:scaleX(${Math.min(1, Math.max(0, (g.deadline - now()) / (secondsSetting(room.settings) * 1000)))})` })),
     h(
       "div",
       { class: "names", role: "group", "aria-label": "Elige una persona" },
@@ -621,14 +627,15 @@ function resultView(g) {
     { class: "round" },
     h(
       "div",
-      { class: "reveal" },
+      { class: "poster reveal" },
+      forma("orbes", "#eddbb4,#e090a5,#e8b45a,#e8a0a0,#d0afd8", g.current + 1, { entra: true }),
       h("div", { class: "ask-head" }, h("span", {}, `Ronda ${g.current + 1} de ${g.rounds.length}`), h("span", {}, r.public ? "Voto público" : "Voto privado")),
       h("p", { class: "q" }, r.q),
       h(
         "div",
         { class: "winners" },
         t.winners.length
-          ? t.winners.map((c, i) => h("p", { class: `winner ${size}` }, ringed(nameOf(c), { draws: true, wait: `${0.45 + i * 0.25}s` })))
+          ? t.winners.map((c, i) => h("p", { class: `winner ${size}`, vars: { "--i": i } }, nameOf(c)))
           : h("p", { class: "t2" }, "Nadie votó")
       ),
       t.winners.length
@@ -656,7 +663,7 @@ function finalView(g) {
     isHost() ? btn("Jugar otra vez", "btn--main", playAgain) : null,
     isHost() ? btn("Cerrar sala", "btn--text", closeRoom) : btn("Salir", "btn--text", leaveGame)
   );
-  if (g.played === 0) return [h("div", { class: "final" }, h("h1", { class: "t1" }, "No se jugó ninguna ronda")), dock];
+  if (g.played === 0) return [h("div", { class: "poster final" }, h("h1", { class: "t1" }, "No se jugó ninguna ronda")), dock];
 
   const players = Object.fromEntries(g.order.map((id) => [id, { name: nameOf(id) }]));
   const playedRounds = g.rounds.slice(0, g.played);
@@ -669,18 +676,18 @@ function finalView(g) {
   return [
     h(
       "div",
-      { class: "final" },
+      { class: "poster final" },
+      forma("orbes", "#eddbb4,#e090a5,#e8b45a,#e8a0a0,#d0afd8", 7, { entra: true, viva: true }),
       h("p", {}, `${g.played < g.rounds.length ? "Partida terminada antes" : "Fin de la partida"}, ${plural(g.played, "ronda", "rondas")}`),
       h("h1", { class: "t3" }, leaders.length === 1 ? "La más votada de la noche" : "Empate en la cima"),
       h(
         "ol",
         { class: "board" },
         ranking.map((s, i) => {
-          const lead = s.received > 0 && leaders.some((l) => l.id === s.id);
           return h(
             "li",
             { vars: { "--fs": `${Math.round(fs(s))}px`, "--i": i } },
-            h("span", { class: "nm" + (lead ? " lead" : "") }, lead ? ringed(s.name, { draws: true, wait: "0.6s" }) : s.name),
+            h("span", { class: "nm" }, s.name),
             h("span", { class: "v" }, plural(s.received, "voto", "votos"), h("br"), `ganó ${plural(s.wins, "ronda", "rondas")}`)
           );
         })

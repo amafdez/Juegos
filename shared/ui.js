@@ -35,22 +35,8 @@ export function morphKids(a, next) {
   cur.slice(next.length).forEach((n) => n.remove());
 }
 
-// Texto encerrado con un trazo de labial.
-const NS = "http://www.w3.org/2000/svg";
-export function ringed(text, { draws = false, wait = "" } = {}) {
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("class", "ring" + (draws ? " draws" : ""));
-  svg.setAttribute("viewBox", "0 0 200 100");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("aria-hidden", "true");
-  if (wait) svg.style.setProperty("--wait", wait);
-  const path = document.createElementNS(NS, "path");
-  path.setAttribute("pathLength", "1");
-  path.setAttribute("d", RING);
-  svg.append(path);
-  return h("span", { class: "ringed" }, text, svg);
-}
-export const RING = "M158 12C112-3 40 1 14 30-8 56 22 90 88 95c62 4 108-16 107-48C194 16 142 3 84 8";
+// Forma difusa con grano (ver formas.js). colores: fondo y hasta cuatro más.
+export const forma = (tipo, colores, semilla = 1, extra = {}) => h("forma-difusa", { tipo, colores, semilla, ...extra });
 
 // Mientras más corto el texto, más grande la letra. Una palabra muy larga también la achica, para que no se corte.
 export function sizeFor(text) {

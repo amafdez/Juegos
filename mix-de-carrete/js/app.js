@@ -1,5 +1,5 @@
 import { createStore } from "./store.js?v=2";
-import { h, morphKids, ringed, sizeFor, nameSize, withTimeout } from "../../shared/ui.js?v=2";
+import { h, morphKids, forma, sizeFor, nameSize, withTimeout } from "../../shared/ui.js?v=2";
 import { MAX_PLAYERS, MIN_PLAYERS, toArr, makeCode, normalizeCode, cleanName } from "./logic.js?v=2";
 import { GAMES, ESPECIALES, gameById } from "./cards.js?v=2";
 import { DEFAULT_SETTINGS, nextCard, rerollCard, chooseTruthOrDare, startEspalda, revealVote, tallyVotes } from "./engine.js?v=2";
@@ -275,6 +275,26 @@ function endGame() {
 
 // ---------- vistas ----------
 
+const TONOS = ["rosa", "lila", "mostaza", "azul", "crema"];
+
+// Cada tipo de carta tiene su color (clases c-* en estilo.css) y su forma: tipo y colores, el primero igual al fondo.
+const LOOK = {
+  nunca: ["rosa", "cinta", "#e090a5,#eddbb4,#ecc05a,#c9707f,#d0afd8"],
+  vota: ["lila", "orbes", "#d0afd8,#e8a3b5,#e3c56a,#eddbb4,#b9a5dc"],
+  verdad: ["crema", "orbes", "#eddbb4,#e090a5,#d0afd8,#c6a846,#f6ead0"],
+  secreta: ["bosque", "orbes", "#363a2b,#706c32,#8b7a34,#c6a846,#4b4a2c"],
+  regala: ["mostaza", "orbes", "#c6a846,#e090a5,#eddbb4,#d98a5f,#dcc77d"],
+  espalda: ["azul", "orbes", "#7d90be,#d0afd8,#e8a3b5,#eddbb4,#a9b6d6"],
+  canciones: ["terracota", "ondas", "#ad543d,#e090a5,#e3c56a,#eddbb4,#ad543d"],
+  kiss: ["guinda", "orbes", "#5c1638,#ad543d,#a23c62,#e090a5,#7a2a4d"],
+  toma: ["crema", "cinta", "#eddbb4,#7d90be,#d0afd8,#e090a5,#e3a04f"],
+  siete: ["oliva"],
+  regla: ["terracota", "cinta", "#ad543d,#e3c56a,#d07a4e,#8f3f35,#7a2f33"],
+  dedo: ["mostaza", "cinta", "#c6a846,#eddbb4,#e0a06a,#e090a5,#d0afd8"],
+  chancho: ["rosa", "orbes", "#e090a5,#eddbb4,#efb3c0,#d0afd8,#ebb0bd"],
+  curado: ["guinda", "cinta", "#5c1638,#7d90be,#a23c62,#8a3a35,#7a2a4d"],
+};
+
 const btn = (text, cls, onClick, extra = {}) => h("button", { class: `btn ${cls}`, type: "button", onclick: onClick, ...extra }, text);
 const chip = (label, pressed, onClick) =>
   h("button", { class: "chip", type: "button", "aria-pressed": String(Boolean(pressed)), onclick: onClick }, label);
@@ -352,7 +372,8 @@ function homeView() {
   return [
     h(
       "header",
-      { class: "hero hero--mix" },
+      { class: "poster hero hero--mix" },
+      forma("cinta", "#d0afd8,#7d90be,#e090a5,#d98a5f,#e3bd55", 1, { viva: true }),
       h("a", { class: "link", href: "../" }, "Todos los juegos"),
       h("h1", { class: "giant" }, "Mix de", h("br"), "carrete"),
       h("p", { class: "about" }, "Cartas para tomar que salen al azar: nunca nunca, verdad o reto, canciones y más.")
@@ -391,9 +412,9 @@ function playerRows() {
   return h(
     "div",
     { class: "people" },
-    sortedPlayerIds(room).map((id) => {
+    sortedPlayerIds(room).map((id, i) => {
       const tag = [id === session.pid ? "tú" : null, id === room.hostId ? "host" : null].filter(Boolean).join(", ");
-      return h("span", { class: "person" }, nameOf(id), tag ? h("small", {}, tag) : null);
+      return h("span", { class: `person c-${TONOS[i % TONOS.length]}` }, nameOf(id), tag ? h("small", {}, tag) : null);
     })
   );
 }
@@ -434,7 +455,8 @@ function lobbyView() {
   return [
     h(
       "div",
-      { class: "code code--mix" },
+      { class: "poster code c-lila" },
+      forma("cinta", "#d0afd8,#7d90be,#e090a5,#d98a5f,#e3bd55", 4),
       h("p", {}, "Código de la sala"),
       h("p", { class: "vm-code", "aria-label": `Código ${session.code.split("").join(" ")}` }, session.code),
       h("p", {}, "Compartan este código para entrar.")
@@ -502,7 +524,7 @@ function resultBlock(c) {
   return [
     h("p", { class: "small" }, c.text),
     wins.length
-      ? h("div", { class: "winners" }, wins.map((id, i) => h("p", { class: `winner ${size}` }, ringed(nameOf(id), { draws: true, wait: `${0.4 + i * 0.25}s` }))))
+      ? h("div", { class: "winners" }, wins.map((id, i) => h("p", { class: `winner ${size}`, vars: { "--i": i } }, nameOf(id))))
       : h("p", { class: "t2" }, "Nadie votó. Nadie toma."),
     wins.length ? h("p", { class: "t4" }, `${wins.length > 1 ? "Toman" : "Toma"} ${plural(r.sips, "trago", "tragos")}${wins.length > 1 ? " cada una" : ""}`) : null,
     h(
@@ -543,11 +565,13 @@ function cardView() {
   let cardClick = null;
   if (c.type === "verdad" && c.stage === "pick") {
     cls = " mx-card--pick";
-    const half = (id, text) =>
-      controls ? h("button", { class: `half half--${text[0].toLowerCase()}`, type: "button", onclick: () => choose(id) }, text) : h("div", { class: `half half--${text[0].toLowerCase()}` }, text);
+    const half = (id, text, tone, colors) => {
+      const kids = [forma("orbes", colors, id === "reto" ? 4 : 2, { entra: true }), h("span", {}, text)];
+      return controls ? h("button", { class: `half c-${tone}`, type: "button", onclick: () => choose(id) }, kids) : h("div", { class: `half c-${tone}` }, kids);
+    };
     body = [
       h("div", { class: "top" }, h("p", { class: "who" }, "Le toca a"), person(c.target), controls ? null : h("p", { class: "small" }, `${nameOf(c.controller)} elige verdad o reto.`)),
-      h("div", { class: "halves" }, half("verdad", "Verdad"), half("reto", "Reto")),
+      h("div", { class: "halves" }, half("verdad", "Verdad", "azul", "#7d90be,#d0afd8,#a9c0e0,#eddbb4,#9fb0d6"), half("reto", "Reto", "terracota", "#ad543d,#e090a5,#d98a4a,#e3c56a,#c46a55")),
     ];
   } else if (c.type === "verdad") {
     body = [h("p", { class: "who" }, `${c.choice === "reto" ? "Reto" : "Verdad"} para ${nameOf(c.target)}`), say(c.text), foot("Si no lo hace, toma 2 tragos.")];
@@ -556,7 +580,7 @@ function cardView() {
   } else if (c.type === "espalda") {
     const pair = `${nameOf(c.target)} y ${nameOf(c.target2)}`;
     if (c.stage === "ready") {
-      body = [h("p", { class: "t1" }, pair), h("p", { class: "t4" }, "Pónganse espalda con espalda."), controls ? btn("Comenzar", "btn--main", beginEspalda) : foot(`${nameOf(c.controller)} toca "Comenzar" cuando estén listos.`)];
+      body = [h("div", {}, h("p", { class: "t1" }, pair), h("p", { class: "about" }, "Pónganse espalda con espalda.")), controls ? btn("Comenzar", "btn--main", beginEspalda) : foot(`${nameOf(c.controller)} toca "Comenzar" cuando estén listos.`)];
     } else {
       body = [h("p", { class: "who" }, pair), say(c.text), controls ? foot("Toca la tarjeta para otra pregunta. Toca Listo para pasar de ronda.") : null];
       if (controls) cardClick = (e) => e.target.closest("button") || reroll();
@@ -593,6 +617,11 @@ function cardView() {
   else if (host) more.push(btn("Pasar turno", "btn--text", passCard));
   if (controls && canReroll) more.push(btn(label, "btn--text", reroll));
 
+  // La forma no va donde hay que leer mucho o ya hay otra imagen.
+  const [tone, tipo, colors] = LOOK[c.type] || LOOK.toma;
+  const seed = 1 + (Number(room.game.count || 0) % 9);
+  const art = tipo && !cls && !(c.type === "vota" && c.stage === "vote") ? forma(tipo, colors, seed, { entra: true }) : null;
+
   return h(
     "div",
     { class: "mx-play" },
@@ -611,7 +640,7 @@ function cardView() {
         : null,
       rulesOpen ? h("div", { class: "panel" }, h("p", { class: "lead" }, g.name), h("p", {}, g.rules)) : null
     ),
-    h("div", { class: "deck" }, h("div", { class: `mx-card mx-card--${c.type}${cls}${cardClick ? " is-tappable" : ""}`, onclick: cardClick }, body)),
+    h("div", { class: "deck" }, h("div", { class: `poster mx-card mx-card--${c.type}${cls} c-${tone}${cardClick ? " is-tappable" : ""}`, onclick: cardClick }, art, body)),
     c.banners && c.banners.length ? h("div", { class: "mx-banners" }, c.banners.map((b) => h("p", {}, `${b.t}: ${b.left > 1 ? plural(b.left - 1, "carta más", "cartas más") : "última carta"}`))) : null,
     h(
       "div",
@@ -646,6 +675,7 @@ function throwCard() {
   const ghost = old.cloneNode(true);
   ghost.classList.add("leaving");
   ghost.setAttribute("aria-hidden", "true");
+  ghost.querySelectorAll("[entra]").forEach((f) => f.removeAttribute("entra"));
   ghost.inert = true;
   Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
   document.body.append(ghost);
@@ -664,8 +694,9 @@ function render() {
     // Carta nueva: entra desde el mazo. Misma carta con otro texto o etapa: cambia solo el texto.
     const newCard = key.split("|")[0] !== lastKey.split("|")[0];
     if (cls === "table" && newCard) throwCard();
-    root.replaceChildren(h("main", { class: `screen ${cls} ${newCard ? "is-new" : "is-swap"}` }, kids));
-    document.body.classList.toggle("table", cls === "table");
+    const next = h("main", { class: `screen ${cls} ${newCard ? "is-new" : "is-swap"}` }, kids);
+    if (cls === "table" && !newCard && currentCard().stage !== "result") next.querySelectorAll("[entra]").forEach((f) => f.removeAttribute("entra"));
+    root.replaceChildren(next);
     window.scrollTo(0, 0);
   }
   lastKey = key;
