@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbf7f0">
   <title>Juegos de grupo</title>
-  <meta name="description" content="Tres juegos para el celular: Vota por el más, Mix de carrete y Bingo disco.">
+  <meta name="description" content="Cuatro juegos para el celular: Vota por el más, Mix de carrete, Bingo disco y Hombres lobo.">
   <link rel="icon" href="data:,">
   <link rel="preload" href="shared/fonts/DMSerifDisplay.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="shared/fonts/DMSans.woff2" as="font" type="font/woff2" crossorigin>
@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="shared/estilo.css?v=2">
   <script src="shared/formas.js?v=2" defer></script>
   <style>
+    @font-face { font-family: "Grenze Gotisch"; src: url("hombres-lobo/fonts/GrenzeGotisch.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
     body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) 10px calc(10px + env(safe-area-inset-bottom)); }
     .top { padding: 16px 10px 14px; line-height: 1.2; }
     main { flex: 1; display: grid; grid-auto-rows: 1fr; gap: 10px; }
@@ -22,10 +23,15 @@
     .game--vota { background: var(--crema); color: var(--tinta); view-transition-name: juego-vota; }
     .game--mix { background: var(--lila); color: var(--tinta); view-transition-name: juego-mix; }
     .game--bingo { background: var(--guinda); color: var(--crema); view-transition-name: juego-bingo; }
+    .game--lobos { --negro: #14100e; --hueso: #e8dcc3; --sangre: #e0452e; background: var(--negro); color: var(--hueso); view-transition-name: juego-lobos; }
+    .game--lobos h2 { font-family: "Grenze Gotisch", Georgia, serif; font-weight: 700; line-height: .85; letter-spacing: 0; }
+    .game--lobos p { max-width: 15ch; }
+    .game--lobos svg { position: absolute; z-index: -1; right: 0; bottom: 0; height: 100%; width: 54%; }
     .game { transition: transform .25s var(--out); }
     .game:active { transform: scale(.985); }
-    @media (max-width: 859px) { .game--bingo p { max-width: 14ch; } }
+    @media (max-width: 859px) { .game--bingo p { max-width: 14ch; } .game--lobos h2 { font-size: clamp(42px, 12.5vw, 60px); } }
     @media (min-width: 860px) {
+      .game--lobos svg { width: 100%; height: 100%; }
       body { padding: 0 16px 16px; }
       .top { padding: 22px 12px 18px; font-size: 19px; }
       main { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 16px; }
@@ -54,6 +60,17 @@
       <h2 class="serif">Bingo<br>disco</h2>
       <p>Una cartilla de misiones para la noche.</p>
     </a>
+    <a class="poster game game--lobos" href="hombres-lobo/">
+      <h2 class="serif">Hombres<br>lobo</h2>
+      <p>Cada persona ve su carta en su celular.</p>
+    </a>
   </main>
+  <script type="module">
+    import { portada } from "./hombres-lobo/js/grabados.js?v=2";
+    const s = portada();
+    s.setAttribute("viewBox", "48 20 294 340");
+    s.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    document.querySelector(".game--lobos").prepend(s);
+  </script>
 </body>
 </html>

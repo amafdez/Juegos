@@ -1,0 +1,185 @@
+/* Sistema de Hombres lobo: xilografía de tres tintas. No usa shared/estilo.css. Ver DISENO.md. */
+@font-face { font-family: "Grenze Gotisch"; src: url("fonts/GrenzeGotisch.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url("fonts/AlegreyaSans-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url("fonts/AlegreyaSans-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --negro: #14100e;   /* la tinta: fondo de todo */
+  --hueso: #e8dcc3;   /* lo tallado: texto y dibujo (14:1) */
+  --sangre: #e0452e;  /* el acento: a quién le toca, ojos, avisos (4.7:1) */
+  --veta: #29221e;    /* superficies */
+  --ceniza: #b0a38d;  /* texto secundario (7:1) */
+  --gotica: "Grenze Gotisch", "UnifrakturCook", Georgia, serif;
+  --gut: max(18px, calc(50% - 260px));
+  /* Bordes cortados a mano, para botones y bloques. */
+  --corte: polygon(0 3px, 22% 0, 61% 2px, 100% 0, calc(100% - 2px) 45%, 100% calc(100% - 2px), 70% 100%, 33% calc(100% - 3px), 2px 100%, 3px 52%);
+}
+* { box-sizing: border-box; }
+html { scroll-padding: 60px 0 200px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; }
+body { margin: 0; min-height: 100dvh; background: var(--negro); color: var(--hueso); font: 400 19px/1.35 "Alegreya Sans", "Gill Sans", sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+h1, h2, p, dl, dd, ol { margin: 0; padding: 0; }
+button, input { font: inherit; color: inherit; }
+button, summary, a { touch-action: manipulation; }
+svg { display: block; }
+:focus-visible { outline: 3px solid var(--sangre); outline-offset: -5px; }
+h1, h2, b, output, dt { font-family: var(--gotica); font-weight: 600; letter-spacing: .005em; }
+h1 { font-size: 46px; line-height: .95; text-wrap: balance; }
+h2 { font-size: 34px; line-height: 1; }
+.link { color: inherit; text-underline-offset: 4px; }
+.small { font-size: 17px; }
+.dim { color: var(--ceniza); }
+.error { color: var(--sangre); font-weight: 700; }
+.error:empty { display: none; }
+
+.screen { min-height: 100dvh; display: flex; flex-direction: column; }
+.block { padding: 24px var(--gut) 0; display: grid; gap: 14px; }
+.block:last-child { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.waiting { flex: 1; display: grid; align-content: center; gap: 20px; padding: 32px var(--gut); }
+
+/* ---------- Portada ---------- */
+.hero { position: relative; overflow: hidden; view-transition-name: juego-lobos; }
+.hero .link { display: inline-block; margin: env(safe-area-inset-top) var(--gut) 0; padding: 14px 10px 12px 0; font-size: 17px; }
+.portada { width: 100%; max-width: 560px; max-height: 52dvh; margin: 0 auto; }
+.hero h1 { padding: 14px var(--gut) 0; font-size: clamp(48px, 16vw, 96px); line-height: .8; font-weight: 700; text-align: center; white-space: nowrap; }
+
+/* ---------- Botones: bloques cortados, nunca píldoras ---------- */
+.btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 8px 20px; border: 0; background: var(--veta); clip-path: var(--corte); font-weight: 700; font-size: 20px; line-height: 1.1; text-align: center; cursor: pointer; }
+.btn--main { background: var(--hueso); color: var(--negro); }
+.btn--text { min-height: 48px; background: none; clip-path: none; font-weight: 400; font-size: 18px; text-decoration: underline; text-underline-offset: 4px; }
+.btn:active, .tile:active, .turno:active { transform: translateY(1px); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+/* ---------- Campos ---------- */
+.field { display: grid; gap: 6px; }
+.input { width: 100%; min-height: 58px; padding: 8px 14px; border: 0; border-bottom: 3px solid var(--hueso); border-radius: 0; background: var(--veta); font-size: 24px; -webkit-appearance: none; appearance: none; }
+.input:focus { outline: 0; border-color: var(--sangre); }
+.input--code { text-transform: uppercase; letter-spacing: .1em; }
+.join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.join-row .btn { width: auto; min-height: 58px; padding: 8px 26px; }
+
+/* ---------- Sala ---------- */
+.code { padding: calc(20px + env(safe-area-inset-top)) var(--gut) 0; text-align: center; }
+/* El código y los nombres de personas van en la letra de lectura: en gótica, la A y la N se confunden. */
+.vm-code { font-size: clamp(88px, 28vw, 150px); line-height: .85; font-weight: 700; letter-spacing: .02em; padding: 4px 0; }
+.jug b, .row b, .tapada b { font-family: inherit; font-weight: 700; }
+.people { display: flex; flex-wrap: wrap; gap: 6px; }
+.person { display: inline-flex; align-items: center; min-height: 46px; padding: 0 14px; background: var(--veta); font-weight: 700; overflow-wrap: anywhere; }
+.x { min-height: 46px; margin-right: -14px; padding: 0 14px 0 12px; border: 0; background: none; color: var(--ceniza); font-size: 16px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.settings { gap: 30px; }
+.group { display: grid; gap: 12px; }
+
+/* Cada carta elegida se imprime al revés: papel hueso, tinta negra. */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 14px; border: 0; background: var(--veta); color: var(--hueso); text-align: center; cursor: pointer; }
+.tile:not(.on) { --negro: #29221e; }
+.tile--linea { display: grid; justify-items: start; text-align: left; padding: 14px 16px; }
+.tile .vineta { width: 100%; height: 92px; }
+.tile b { font-size: 25px; line-height: .95; margin-top: 4px; overflow-wrap: anywhere; }
+.tile > span { font-size: 16px; line-height: 1.2; }
+.tile.on { --negro: #e8dcc3; --hueso: #14100e; --sangre: #c5301c; background: #e8dcc3; color: #14100e; }
+.tile--wide { grid-column: 1 / -1; display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; text-align: left; padding: 12px 14px; cursor: default; }
+.tile--wide .vineta { height: 74px; grid-row: 1 / 3; }
+.tile--wide b { align-self: end; }
+.tile--wide > span { align-self: start; }
+.step { grid-column: 3; grid-row: 1 / 3; display: flex; align-items: center; }
+.step button { width: 46px; height: 52px; border: 0; background: none; font-size: 34px; line-height: 1; cursor: pointer; }
+.step button:disabled { opacity: .3; }
+.step output { min-width: 30px; text-align: center; font-size: 42px; line-height: 1; }
+
+.dock { position: sticky; bottom: 0; margin-top: auto; z-index: 2; background: var(--negro); padding: 10px var(--gut) calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 8px; text-align: center; }
+.lobby .dock { margin-top: 28px; border-top: 2px solid var(--hueso); }
+
+details { background: var(--veta); padding: 0 16px; }
+summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 54px; cursor: pointer; font-weight: 700; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "Ver"; font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
+details[open] > summary::after { content: "Cerrar"; }
+.guia { display: grid; gap: 16px; padding: 4px 0 18px; }
+.guia dt { font-size: 25px; line-height: 1; }
+.guia dd { font-size: 18px; }
+
+/* ---------- La carta ---------- */
+.carta { padding: calc(10px + env(safe-area-inset-top)) var(--gut) 0; display: grid; gap: 12px; }
+.grabado { width: calc(100% + 36px); margin: 0 -18px -4px; max-height: 40dvh; }
+.carta h1 { font-size: clamp(50px, 15vw, 76px); line-height: .85; }
+.carta h1.largo { font-size: clamp(38px, 11vw, 56px); }
+.carta .bando { color: var(--ceniza); margin-bottom: -10px; }
+.carta .hace { font-size: 20px; }
+.aviso { padding: 12px 14px; background: var(--sangre); color: var(--negro); font-weight: 700; clip-path: var(--corte); }
+.carta dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-top: 12px; border-top: 2px solid var(--hueso); }
+.carta dt { font-size: 22px; line-height: 1.1; }
+.carta dd { font-size: 18px; line-height: 1.25; }
+.tapada { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; gap: 4px; padding: calc(16px + env(safe-area-inset-top)) var(--gut) 0; border: 0; background: none; cursor: pointer; text-align: center; }
+.reverso { height: min(60dvh, 560px); max-width: 100%; margin-bottom: 12px; }
+.tapada b { font-size: 25px; line-height: 1.1; }
+.tapada span { color: var(--ceniza); }
+
+/* ---------- Quien narra ---------- */
+.horizonte { width: 100%; height: calc(120px + env(safe-area-inset-top)); }
+.luna { transition: transform .9s cubic-bezier(.3, .7, .3, 1); }
+.titulo { font-size: clamp(54px, 16vw, 84px); line-height: .85; }
+.horizonte + .block { padding-top: 16px; }
+.narra .tabs { order: 9; position: sticky; bottom: 0; z-index: 3; display: grid; grid-template-columns: 1fr 1fr; padding: 0 var(--gut) calc(8px + env(safe-area-inset-bottom)); background: var(--negro); }
+.tabs .chip { min-height: 48px; background: none; border: 0; border-top: 4px solid transparent; color: var(--ceniza); }
+.tabs .chip[aria-pressed="true"] { border-color: var(--sangre); color: var(--hueso); }
+.narra .dock { margin-top: auto; bottom: calc(56px + env(safe-area-inset-bottom)); padding-bottom: 8px; border: 0; }
+
+.orden { list-style: none; display: grid; gap: 6px; }
+/* A quién le toca: el único bloque rojo de la pantalla. */
+.ahora { --hueso: #14100e; --negro: #e0452e; --sangre: #e8dcc3; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 12px; align-items: center; margin: 4px 0; padding: 18px 14px 20px 10px; background: #e0452e; color: #14100e; clip-path: var(--corte); }
+.ahora .vineta { width: 92px; }
+.ahora > div:first-child, .opciones, .muestra { grid-column: 1 / -1; }
+.ahora h2 { font-size: 40px; line-height: .92; text-wrap: balance; }
+.ahora > div:first-child { padding-left: 6px; }
+.ahora .quien { font-size: 25px; font-weight: 700; line-height: 1.15; }
+.opciones { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 0 4px; }
+.ahora .chip { background: #c23a25; color: #fff4df; }
+.ahora .chip[aria-pressed="true"] { background: #14100e; color: #e8dcc3; }
+.muestra { --negro: #e8dcc3; --hueso: #14100e; --sangre: #c5301c; display: grid; justify-items: center; gap: 6px; margin: 8px 0 0 4px; padding: 14px; border: 0; background: #e8dcc3; color: #14100e; cursor: pointer; }
+.muestra .vineta { width: 170px; }
+.muestra b { font-size: 38px; line-height: .95; }
+.hecho { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 4px 14px; color: var(--ceniza); }
+.hecho b { font-size: 23px; line-height: 1.1; flex: none; max-width: 60%; }
+.hecho span { text-align: right; font-size: 18px; }
+.turno { --negro: #29221e; display: grid; grid-template-columns: 58px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 8px 14px 10px 8px; background: #29221e; }
+.turno .vineta { width: 58px; grid-row: 1 / 3; }
+.turno b { font-size: 26px; line-height: .95; align-self: end; }
+.turno .quien { align-self: start; font-size: 18px; line-height: 1.2; color: var(--ceniza); }
+
+/* ---------- Votación ---------- */
+.cand { width: 100%; min-height: 60px; padding: 8px 18px; border: 0; background: var(--veta); display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; cursor: pointer; }
+.cand b { font-family: inherit; font-weight: 700; font-size: 25px; line-height: 1.1; overflow-wrap: anywhere; }
+.cand[aria-pressed="true"] { background: var(--sangre); color: var(--negro); clip-path: var(--corte); font-weight: 700; }
+.urna { display: grid; gap: 6px; padding: 14px 16px 16px; background: var(--veta); }
+.urna b { font-size: 34px; line-height: 1; }
+.urna > div { padding-top: 10px; }
+.urna .opciones { padding-left: 0; }
+.urna .chip[aria-pressed="true"] { background: var(--hueso); color: var(--negro); }
+.tablero { display: grid; gap: 6px; }
+.tablero > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 10px 16px; background: var(--veta); }
+.tablero b { font-family: inherit; font-weight: 700; font-size: 24px; line-height: 1.1; overflow-wrap: anywhere; }
+.tablero output { font-size: 44px; line-height: 1; grid-row: 1 / 3; grid-column: 2; }
+.tablero span { font-size: 17px; line-height: 1.25; color: var(--ceniza); }
+.tablero .mas { background: var(--hueso); color: var(--negro); }
+.tablero .mas span { color: inherit; }
+
+.lista { display: grid; gap: 6px; }
+.jug { background: var(--veta); }
+.jug > button { width: 100%; min-height: 58px; padding: 8px 16px; border: 0; background: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; text-align: left; }
+.jug b { font-size: 23px; line-height: 1; overflow-wrap: anywhere; }
+.jug span { text-align: right; }
+.jug.muerto { background: none; color: var(--ceniza); }
+.jug.muerto b { text-decoration: line-through; text-decoration-thickness: 2px; }
+.acc { padding: 0 12px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 48px; padding: 6px 16px; border: 0; background: var(--negro); font-weight: 700; cursor: pointer; }
+.acc .chip[aria-pressed="true"] { background: var(--hueso); color: var(--negro); }
+
+.row { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--veta); }
+.row b { font-size: 22px; line-height: 1; overflow-wrap: anywhere; }
+.row span { text-align: right; }
+
+/* La última carta sin pareja ocupa todo el ancho. */
+@media (max-width: 699px) { .tiles:has(.tile--wide) > :last-child:nth-child(even), .tiles:not(:has(.tile--wide)) > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 700px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-height: 700px) { .portada { max-height: 42dvh; } .grabado { max-height: 34dvh; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } @view-transition { navigation: none; } }
